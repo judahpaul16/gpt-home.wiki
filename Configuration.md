@@ -1,0 +1,489 @@
+# ⚙️ Configuration
+
+This page documents all configuration options for GPT Home, including environment variables, settings files, and runtime options.
+
+## Configuration Hierarchy
+
+```
+┌────────────────────────────────────────────────────────────┐
+│                  Configuration Sources                     │
+├────────────────────────────────────────────────────────────┤
+│                                                            │
+│   Priority (highest to lowest):                            │
+│                                                            │
+│   1. Environment Variables (.env)                          │
+│      └─ API keys, database URLs, secrets                   │
+│                                                            │
+│   2. settings.json                                         │
+│      └─ Model settings, UI preferences                     │
+│                                                            │
+│   3. Default Values (code)                                 │
+│      └─ Fallback configurations                            │
+│                                                            │
+└────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## Environment Variables (.env)
+
+The `.env` file in the project root contains sensitive configuration:
+
+### Core Configuration
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `LITELLM_API_KEY` | Yes | - | API key for your LLM provider |
+| `MODEL` | No | `gpt-4o-mini` | LLM model to use |
+| `DATABASE_URL` | No | PostgreSQL in docker-compose | PostgreSQL connection string |
+
+### Database Configuration
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `POSTGRES_DB` | No | `gpt_home` | PostgreSQL database name |
+| `POSTGRES_USER` | No | `gpt_home` | PostgreSQL username |
+| `POSTGRES_PASSWORD` | No | `gpt_home_secret` | PostgreSQL password |
+
+### Embedding Configuration
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `EMBEDDING_MODEL` | No | `text-embedding-3-small` | Model for vector embeddings |
+| `EMBEDDING_DIMS` | No | `1536` | Embedding vector dimensions |
+
+### Integration API Keys
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `SPOTIFY_CLIENT_ID` | For Spotify | Spotify app client ID |
+| `SPOTIFY_CLIENT_SECRET` | For Spotify | Spotify app client secret |
+| `SPOTIFY_REDIRECT_URI` | For Spotify | OAuth redirect URI |
+| `SPOTIFY_USERNAME` | For Spotifyd | Spotify account username |
+| `SPOTIFY_PASSWORD` | For Spotifyd | Spotify account password |
+| `OPEN_WEATHER_API_KEY` | Optional | OpenWeatherMap API key |
+| `DEFAULT_LOCATION` | Optional | Fallback location for weather |
+| `PHILIPS_HUE_BRIDGE_IP` | For Hue | Philips Hue bridge IP address |
+| `PHILIPS_HUE_USERNAME` | For Hue | Hue bridge API username |
+| `CALDAV_URL` | For Calendar | CalDAV server URL |
+| `CALDAV_USERNAME` | For Calendar | CalDAV username |
+| `CALDAV_PASSWORD` | For Calendar | CalDAV password |
+
+### LangSmith Tracing (Optional)
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `LANGCHAIN_TRACING_V2` | No | Set to `true` to enable |
+| `LANGCHAIN_API_KEY` | If tracing | LangSmith API key |
+| `LANGCHAIN_PROJECT` | If tracing | Project name in LangSmith |
+| `LANGCHAIN_ENDPOINT` | If tracing | `https://api.smith.langchain.com` |
+
+### Example .env File
+
+```bash
+# Required
+LITELLM_API_KEY=sk-your-api-key-here
+
+# Optional - Override defaults
+MODEL=gpt-4o-mini
+
+# Database (usually set by docker-compose)
+POSTGRES_DB=gpt_home
+POSTGRES_USER=gpt_home
+POSTGRES_PASSWORD=your-secure-password
+
+# Integrations
+SPOTIFY_CLIENT_ID=your-spotify-client-id
+SPOTIFY_CLIENT_SECRET=your-spotify-client-secret
+OPEN_WEATHER_API_KEY=your-openweather-key
+PHILIPS_HUE_BRIDGE_IP=192.168.1.100
+PHILIPS_HUE_USERNAME=your-hue-username
+CALDAV_URL=https://caldav.example.com/dav/
+CALDAV_USERNAME=your-caldav-user
+CALDAV_PASSWORD=your-caldav-password
+
+# LangSmith Tracing (optional)
+LANGCHAIN_TRACING_V2=true
+LANGCHAIN_API_KEY=lsv2_...
+LANGCHAIN_PROJECT=gpt-home
+```
+
+---
+
+## Settings File (settings.json)
+
+Located at `src/settings.json`, this file contains runtime configuration editable via the web interface:
+
+```json
+{
+  "model": "gpt-4o-mini",
+  "temperature": 0.7,
+  "max_tokens": 1024,
+  "keyword": "hey gpt",
+  "sayHeard": "true",
+  "custom_instructions": "",
+  "dark_mode": "false"
+}
+```
+
+### Settings Reference
+
+| Setting | Type | Default | Description |
+|---------|------|---------|-------------|
+| `model` | string | `gpt-4o-mini` | LLM model identifier |
+| `temperature` | float | `0.7` | Response creativity (0-2) |
+| `max_tokens` | int | `1024` | Maximum response length |
+| `keyword` | string | `hey gpt` | Wake word to trigger assistant |
+| `sayHeard` | string | `"true"` | Speak "Heard: ..." confirmation |
+| `custom_instructions` | string | `""` | Additional system prompt text |
+| `dark_mode` | string | `"false"` | Web interface dark mode |
+
+---
+
+## LiteLLM Model Configuration
+
+GPT Home uses LiteLLM to support 100+ AI providers. The model name format determines the provider:
+
+### Supported Providers
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                     LiteLLM Model Formats                            │
+├─────────────────────────────────────────────────────────────────────┤
+│                                                                      │
+│  Provider         │ Model Format                │ API Key Env        │
+│  ─────────────────┼─────────────────────────────┼────────────────── │
+│  OpenAI           │ gpt-4o, gpt-4o-mini         │ LITELLM_API_KEY   │
+│  Anthropic        │ claude-3-haiku-20240307     │ LITELLM_API_KEY   │
+│  Google           │ gemini/gemini-1.5-flash     │ LITELLM_API_KEY   │
+│  Cohere           │ command-r, command-r-plus   │ LITELLM_API_KEY   │
+│  Mistral          │ mistral/mistral-large       │ LITELLM_API_KEY   │
+│  Groq             │ groq/llama-3.1-70b          │ LITELLM_API_KEY   │
+│  Together AI      │ together_ai/meta-llama/...  │ LITELLM_API_KEY   │
+│  Ollama (local)   │ ollama/llama3.2             │ (none)            │
+│  OpenRouter       │ openrouter/...              │ LITELLM_API_KEY   │
+│                                                                      │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+### Configuration Examples
+
+**OpenAI:**
+```bash
+MODEL=gpt-4o-mini
+LITELLM_API_KEY=sk-...
+```
+
+**Anthropic Claude:**
+```bash
+MODEL=claude-3-5-sonnet-20241022
+LITELLM_API_KEY=sk-ant-...
+```
+
+**Google Gemini:**
+```bash
+MODEL=gemini/gemini-1.5-flash
+LITELLM_API_KEY=AIza...
+```
+
+**Local Ollama:**
+```bash
+MODEL=ollama/llama3.2
+# No API key needed
+# Requires Ollama running on localhost:11434
+```
+
+**Groq (fast inference):**
+```bash
+MODEL=groq/llama-3.1-70b-versatile
+LITELLM_API_KEY=gsk_...
+```
+
+### Model Selection via API
+
+Fetch available models:
+```bash
+curl -X POST http://gpt-home.local/availableModels
+```
+
+Update model:
+```bash
+curl -X POST http://gpt-home.local/updateModel \
+  -H "Content-Type: application/json" \
+  -d '{"model_id": "claude-3-haiku-20240307"}'
+```
+
+---
+
+## Agent Configuration
+
+The `AgentConfig` class in `src/agent/config.py` controls agent behavior:
+
+```python
+@dataclass
+class AgentConfig:
+    model: str = "gpt-4o-mini"           # LiteLLM model name
+    temperature: float = 0.7              # Response randomness
+    max_tokens: int = 1024                # Max response length
+    custom_instructions: str = ""         # Additional prompt text
+    embedding_model: str = "text-embedding-3-small"
+    embedding_dims: int = 1536
+    database_url: Optional[str] = None
+```
+
+### Programmatic Configuration
+
+```python
+from agent import AgentConfig
+
+# Using builder pattern
+config = AgentConfig.builder() \
+    .with_model("claude-3-haiku-20240307") \
+    .with_temperature(0.5) \
+    .with_max_tokens(2048) \
+    .with_custom_instructions("Always be concise.") \
+    .with_database_url("postgresql://...") \
+    .build()
+
+# Or from settings file
+config = AgentConfig.from_settings()
+```
+
+---
+
+## Docker Compose Configuration
+
+The `docker-compose.yml` defines service configuration:
+
+```yaml
+services:
+  db:
+    image: pgvector/pgvector:0.8.1-pg18-trixie
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-gpt_home}
+      POSTGRES_USER: ${POSTGRES_USER:-gpt_home}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gpt_home_secret}
+    volumes:
+      - app-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gpt_home}"]
+
+  app:
+    image: judahpaul/gpt-home:latest
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@127.0.0.1:5432/${POSTGRES_DB}
+    volumes:
+      - ./src/settings.json:/app/src/settings.json
+      - ./.env:/app/.env
+    depends_on:
+      db:
+        condition: service_healthy
+    network_mode: host
+    privileged: true
+```
+
+### Volume Mounts
+
+| Host Path | Container Path | Purpose |
+|-----------|----------------|---------|
+| `./src/settings.json` | `/app/src/settings.json` | Runtime settings |
+| `./.env` | `/app/.env` | Environment variables |
+| `/etc/asound.conf` | `/etc/asound.conf` | ALSA config |
+| `/dev/snd` | `/dev/snd` | Audio devices |
+
+---
+
+## Integration Setup
+
+### Spotify Setup
+
+1. Create app at [Spotify Developer Dashboard](https://developer.spotify.com/dashboard)
+2. Add redirect URI: `http://gpt-home.local/api/callback`
+3. Configure via web interface or `.env`:
+
+```bash
+SPOTIFY_CLIENT_ID=your-client-id
+SPOTIFY_CLIENT_SECRET=your-client-secret
+SPOTIFY_REDIRECT_URI=http://gpt-home.local/api/callback
+SPOTIFY_USERNAME=your-spotify-username
+SPOTIFY_PASSWORD=your-spotify-password
+```
+
+### Philips Hue Setup
+
+1. Find bridge IP (from Hue app or router)
+2. Add to `.env`:
+```bash
+PHILIPS_HUE_BRIDGE_IP=192.168.1.100
+```
+3. Connect via web interface (press bridge button when prompted)
+4. Username is saved automatically
+
+### CalDAV Setup
+
+```bash
+CALDAV_URL=https://caldav.example.com/remote.php/dav/calendars/user/
+CALDAV_USERNAME=your-username
+CALDAV_PASSWORD=your-password
+```
+
+**Provider-specific URLs:**
+
+| Provider | URL Format |
+|----------|------------|
+| Nextcloud | `https://your-server/remote.php/dav/calendars/username/` |
+| Google | `https://apidata.googleusercontent.com/caldav/v2/calid/events` |
+| iCloud | `https://caldav.icloud.com/` |
+| Fastmail | `https://caldav.fastmail.com/dav/calendars/user/` |
+
+### OpenWeatherMap Setup
+
+1. Get API key from [OpenWeatherMap](https://openweathermap.org/api)
+2. Add to `.env`:
+```bash
+OPEN_WEATHER_API_KEY=your-api-key
+```
+
+*Note: Weather works without this using free Open-Meteo API*
+
+---
+
+## Runtime Configuration
+
+### Modify Settings at Runtime
+
+**Via Web Interface:**
+Navigate to `http://gpt-home.local/settings`
+
+**Via API:**
+```bash
+# Read settings
+curl -X POST http://gpt-home.local/settings \
+  -H "Content-Type: application/json" \
+  -d '{"action": "read"}'
+
+# Update settings
+curl -X POST http://gpt-home.local/settings \
+  -H "Content-Type: application/json" \
+  -d '{
+    "action": "update",
+    "data": {
+      "model": "gpt-4o",
+      "temperature": 0.5
+    }
+  }'
+```
+
+### Restart Services
+
+After configuration changes:
+
+```bash
+# Restart app only
+docker-compose exec app supervisorctl restart app
+
+# Restart all services
+docker-compose restart
+
+# Full rebuild
+docker-compose down && docker-compose up -d
+```
+
+---
+
+## Environment File Templates
+
+### Minimal Configuration
+
+```bash
+# .env.minimal
+LITELLM_API_KEY=sk-your-api-key
+```
+
+### Full Configuration
+
+```bash
+# .env.full
+# Core
+LITELLM_API_KEY=sk-your-api-key
+MODEL=gpt-4o-mini
+
+# Database
+POSTGRES_DB=gpt_home
+POSTGRES_USER=gpt_home
+POSTGRES_PASSWORD=secure-password-here
+
+# Embeddings
+EMBEDDING_MODEL=text-embedding-3-small
+EMBEDDING_DIMS=1536
+
+# Spotify
+SPOTIFY_CLIENT_ID=your-client-id
+SPOTIFY_CLIENT_SECRET=your-client-secret
+SPOTIFY_USERNAME=your-username
+SPOTIFY_PASSWORD=your-password
+
+# Weather
+OPEN_WEATHER_API_KEY=your-key
+DEFAULT_LOCATION=New York
+
+# Philips Hue
+PHILIPS_HUE_BRIDGE_IP=192.168.1.100
+PHILIPS_HUE_USERNAME=hue-username
+
+# Calendar
+CALDAV_URL=https://caldav.example.com/dav/
+CALDAV_USERNAME=user
+CALDAV_PASSWORD=password
+
+# LangSmith (optional)
+LANGCHAIN_TRACING_V2=true
+LANGCHAIN_API_KEY=lsv2_...
+LANGCHAIN_PROJECT=gpt-home
+```
+
+---
+
+## Troubleshooting Configuration
+
+### Check Current Configuration
+
+```bash
+# View environment variables in container
+docker-compose exec app env | grep -E 'LITELLM|MODEL|DATABASE|SPOTIFY'
+
+# View settings.json
+docker-compose exec app cat /app/src/settings.json
+
+# Check service status
+docker-compose exec app supervisorctl status
+```
+
+### Common Issues
+
+**API Key Not Working:**
+```bash
+# Verify key is loaded
+docker-compose exec app python3 -c "import os; print(os.getenv('LITELLM_API_KEY'))"
+```
+
+**Database Connection Failed:**
+```bash
+# Test PostgreSQL connection
+docker-compose exec db psql -U gpt_home -d gpt_home -c "SELECT 1"
+```
+
+**Settings Not Persisting:**
+```bash
+# Ensure volume mount is correct
+docker-compose exec app ls -la /app/src/settings.json
+```
+
+---
+
+## Next Steps
+
+- See [Development Guide](Development-Guide) for local development
+- Check [Hardware Setup](Hardware-Setup) for physical configuration
+- Review [API Reference](API-Reference) for all endpoints

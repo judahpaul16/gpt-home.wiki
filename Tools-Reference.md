@@ -1,0 +1,534 @@
+# 🔧 Tools Reference
+
+GPT Home includes several built-in tools that the LangGraph agent can invoke to perform actions. This page documents each tool's functionality, parameters, and usage examples.
+
+## Tool Overview
+
+```
+┌───────────────────────────────────────────────────────────────────────┐
+│                         Tool Registry                                 │
+├───────────────────────────────────────────────────────────────────────┤
+│                                                                       │
+│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐   │
+│  │  Weather    │  │  Spotify    │  │   Lights    │  │  Calendar   │   │
+│  │             │  │             │  │             │  │             │   │
+│  │ Open-Meteo  │  │  Spotipy    │  │ Philips Hue │  │   CalDAV    │   │
+│  │ OpenWeather │  │  Spotifyd   │  │             │  │             │   │
+│  └─────────────┘  └─────────────┘  └─────────────┘  └─────────────┘   │
+│                                                                       │
+│  ┌─────────────┐  ┌─────────────┐                                     │
+│  │   Alarm     │  │   Memory    │                                     │
+│  │             │  │ (LangMem)   │                                     │
+│  │  Timers &   │  │             │                                     │
+│  │  Reminders  │  │  manage_mem │                                     │
+│  │             │  │  search_mem │                                     │
+│  └─────────────┘  └─────────────┘                                     │
+│                                                                       │
+└───────────────────────────────────────────────────────────────────────┘
+```
+
+| Tool | Category | API Key Required | Description |
+|------|----------|------------------|-------------|
+| `weather_tool` | Information | Optional | Current weather and forecasts |
+| `spotify_tool` | Media | Yes | Music playback control |
+| `lights_tool` | Smart Home | Yes | Philips Hue light control |
+| `calendar_tool` | Productivity | Yes | Calendar events and tasks |
+| `alarm_tool` | Productivity | No | Alarms and reminders |
+
+---
+
+## Weather Tool
+
+**File:** `src/tools/weather.py`
+
+### Description
+Retrieves current weather conditions and forecasts. Supports automatic location detection via IP geolocation when no location is specified.
+
+### API Sources
+- **Primary:** OpenWeatherMap API (if `OPEN_WEATHER_API_KEY` set)
+- **Fallback:** Open-Meteo API (free, no key required)
+
+### Function Signature
+
+```python
+@tool
+async def weather_tool(query: str) -> str:
+    """Get current weather or forecast for a location.
+    
+    Args:
+        query: Weather query like "weather in New York" or "what's the temperature"
+    
+    Returns:
+        Weather information string
+    """
+```
+
+### Location Detection Flow
+
+```
+┌────────────────────────────────────────────────────────────┐
+│                  Location Resolution                       │
+├────────────────────────────────────────────────────────────┤
+│                                                            │
+│  1. Parse query for city name                              │
+│     "weather in New York" → "New York"                     │
+│                                                            │
+│  2. If no city specified:                                  │
+│     a. Check DEFAULT_LOCATION env var                      │
+│     b. Try IP geolocation services:                        │
+│        • ipapi.co                                          │
+│        • ipinfo.io                                         │
+│        • ip-api.com                                        │
+│        • ipwho.is                                          │
+│                                                            │
+│  3. Get coordinates (lat/lon)                              │
+│     • OpenWeatherMap geocoding (if API key)                │
+│     • Nominatim/OpenStreetMap (fallback)                   │
+│                                                            │
+│  4. Fetch weather data                                     │
+│     • OpenWeatherMap One Call API (if API key)             │
+│     • Open-Meteo API (free fallback)                       │
+│                                                            │
+└────────────────────────────────────────────────────────────┘
+```
+
+### Weather Codes
+
+The tool interprets WMO weather codes for Open-Meteo:
+
+| Code | Day Description | Night Description |
+|------|-----------------|-------------------|
+| 0 | Sunny | Clear |
+| 1 | Mainly Sunny | Mainly Clear |
+| 2 | Partly Cloudy | Partly Cloudy |
+| 3 | Cloudy | Cloudy |
+| 45, 48 | Foggy | Foggy |
+| 51, 53, 55 | Drizzle | Drizzle |
+| 61, 63, 65 | Rain | Rain |
+| 71, 73, 75 | Snow | Snow |
+| 80, 81, 82 | Showers | Showers |
+| 95 | Thunderstorm | Thunderstorm |
+
+### Example Queries
+
+```
+"What's the weather?"           → Auto-detect location
+"Weather in London"             → Specific city
+"What's the temperature"        → Current conditions
+"Will it rain tomorrow?"        → Forecast (future enhancement)
+```
+
+### Configuration
+
+| Environment Variable | Required | Description |
+|---------------------|----------|-------------|
+| `OPEN_WEATHER_API_KEY` | No | OpenWeatherMap API key for premium data |
+| `DEFAULT_LOCATION` | No | Fallback location if IP detection fails |
+
+---
+
+## Spotify Tool
+
+**File:** `src/tools/spotify.py`
+
+### Description
+Controls Spotify playback through the Spotifyd daemon running on the Raspberry Pi. Uses the Spotipy library for API interactions.
+
+### Architecture
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    Spotify Integration                      │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│  ┌────────────┐    ┌────────────────┐    ┌──────────────┐   │
+│  │ spotify_   │──▶│ FastAPI        │───▶│  Spotipy     │   │
+│  │ tool       │    │ /spotify-*     │    │  Client      │   │
+│  └────────────┘    └────────────────┘    └──────┬───────┘   │
+│                                                  │          │
+│                                                  ▼          │
+│                    ┌────────────────┐    ┌──────────────┐   │
+│                    │   Spotifyd     │◀──│ Spotify API   │   │
+│                    │   (daemon)     │    │              │   │
+│                    │                │    │ Web API for  │   │
+│                    │ Plays audio    │    │ search/queue │   │
+│                    │ via ALSA       │    └──────────────┘   │
+│                    └────────────────┘                       │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Function Signature
+
+```python
+@tool
+async def spotify_tool(command: str) -> str:
+    """Control Spotify playback.
+    
+    Args:
+        command: Spotify command like "play music", "next song", "pause", 
+                "play [artist/song]", "play my playlist"
+    
+    Returns:
+        Status message about the action taken
+    """
+```
+
+### Supported Commands
+
+| Command Pattern | Action |
+|-----------------|--------|
+| `play music` | Resume playback |
+| `pause` / `stop` | Pause playback |
+| `next song` / `skip` | Skip to next track |
+| `previous song` | Go to previous track |
+| `play [song name]` | Search and play song |
+| `play [artist name]` | Play artist's music |
+| `play my playlist` | Play user's playlist |
+| `volume [0-100]` | Set volume level |
+
+### Configuration
+
+| Environment Variable | Required | Description |
+|---------------------|----------|-------------|
+| `SPOTIFY_CLIENT_ID` | Yes | Spotify app client ID |
+| `SPOTIFY_CLIENT_SECRET` | Yes | Spotify app client secret |
+| `SPOTIFY_REDIRECT_URI` | Yes | OAuth redirect URI |
+| `SPOTIFY_USERNAME` | No | Spotify username for Spotifyd |
+| `SPOTIFY_PASSWORD` | No | Spotify password for Spotifyd |
+
+### Setup Steps
+
+1. Create app at [Spotify Developer Dashboard](https://developer.spotify.com/dashboard)
+2. Add redirect URI: `http://gpt-home.local/api/callback`
+3. Set environment variables
+4. Authorize via web interface at `/settings`
+
+---
+
+## Lights Tool
+
+**File:** `src/tools/lights.py`
+
+### Description
+Controls Philips Hue smart lights through the Hue Bridge API. Supports on/off, brightness, and color control.
+
+### Function Signature
+
+```python
+@tool
+def lights_tool(command: str) -> str:
+    """Control Philips Hue smart lights.
+    
+    Args:
+        command: Light command like "turn on lights", "turn off lights", 
+                "dim lights to 50", "change lights to red"
+    
+    Returns:
+        Status message about the action taken
+    """
+```
+
+### Supported Commands
+
+| Command Pattern | Action |
+|-----------------|--------|
+| `turn on lights` | Turn all lights on |
+| `turn off lights` | Turn all lights off |
+| `dim lights to [%]` | Set brightness percentage |
+| `set brightness to [%]` | Set brightness percentage |
+| `change lights to [color]` | Set light color |
+| `set lights to [color]` | Set light color |
+
+### Supported Colors
+
+| Color | Hue Value |
+|-------|-----------|
+| Red | 0 |
+| Orange | 6000 |
+| Yellow | 12750 |
+| Green | 25500 |
+| Blue | 46920 |
+| Purple | 56100 |
+| Pink | 56100 |
+| White | 15330 |
+
+### Configuration
+
+| Environment Variable | Required | Description |
+|---------------------|----------|-------------|
+| `PHILIPS_HUE_BRIDGE_IP` | Yes | IP address of Hue Bridge |
+| `PHILIPS_HUE_USERNAME` | Yes | API username (from bridge pairing) |
+
+### Bridge Pairing
+
+1. Press the button on your Hue Bridge
+2. Run pairing script or use the web interface
+3. Save the generated username to `.env`
+
+---
+
+## Calendar Tool
+
+**File:** `src/tools/calendar.py`
+
+### Description
+Manages calendar events and tasks via CalDAV protocol. Compatible with Nextcloud, Google Calendar (via CalDAV), iCloud, and other CalDAV servers.
+
+### Function Signature
+
+```python
+@tool
+def calendar_tool(command: str) -> str:
+    """Manage calendar events and tasks.
+    
+    Args:
+        command: Calendar command like "what's on my calendar", 
+                "add task called X", "schedule meeting on 2024-01-15 at 14:00"
+    
+    Returns:
+        Information about calendar events or confirmation of changes
+    """
+```
+
+### Supported Commands
+
+| Command Pattern | Action |
+|-----------------|--------|
+| `what's on my calendar` | List upcoming events |
+| `upcoming events` | List events (next 30 days) |
+| `next event` / `next appointment` | Show next event |
+| `add task called [name]` | Create a new task |
+| `create task [name]` | Create a new task |
+| `what is left to do` | List pending tasks |
+| `pending tasks` | List incomplete tasks |
+| `completed tasks` | List completed tasks |
+| `schedule [event] on [date] at [time]` | Create calendar event |
+
+### Event Creation Format
+
+```
+"schedule meeting on 2024-01-15 at 14:00"
+         │            │            │
+         ▼            ▼            ▼
+    Event name    YYYY-MM-DD    HH:MM
+```
+
+### Configuration
+
+| Environment Variable | Required | Description |
+|---------------------|----------|-------------|
+| `CALDAV_URL` | Yes | CalDAV server URL |
+| `CALDAV_USERNAME` | Yes | CalDAV username |
+| `CALDAV_PASSWORD` | Yes | CalDAV password |
+
+### CalDAV URL Examples
+
+| Provider | URL Format |
+|----------|------------|
+| Nextcloud | `https://your-server/remote.php/dav/calendars/username/` |
+| Google | `https://apidata.googleusercontent.com/caldav/v2/calid/events` |
+| iCloud | `https://caldav.icloud.com/` |
+| Fastmail | `https://caldav.fastmail.com/dav/calendars/user/` |
+
+---
+
+## Alarm Tool
+
+**File:** `src/tools/alarm.py`
+
+### Description
+Sets alarms and reminders using Python's threading Timer. Plays audio through ALSA when triggered.
+
+### Function Signature
+
+```python
+@tool
+def alarm_tool(command: str) -> str:
+    """Set, delete, or snooze alarms and reminders.
+    
+    Args:
+        command: Alarm command like "set alarm for 7:00 AM", 
+                "remind me in 10 minutes to take a break"
+    
+    Returns:
+        Confirmation message about the alarm action
+    """
+```
+
+### Supported Commands
+
+| Command Pattern | Action |
+|-----------------|--------|
+| `set alarm for [time]` | Create alarm |
+| `wake me up at [time]` | Create alarm |
+| `wake me up in [duration]` | Create alarm |
+| `remind me in [duration] to [task]` | Create reminder |
+| `delete alarm` / `cancel alarm` | Cancel all alarms |
+| `snooze for [minutes]` | Snooze current alarm |
+
+### Time Formats
+
+| Format | Example | Notes |
+|--------|---------|-------|
+| 12-hour | `7:00 AM`, `2:30 PM` | With AM/PM |
+| 24-hour | `14:30`, `07:00` | Military time |
+| Relative minutes | `in 30 minutes` | From now |
+| Relative hours | `in 2 hours` | From now |
+
+### Alarm Storage
+
+Alarms are stored in memory (not persisted):
+
+```python
+_alarms: dict[str, Timer] = {}
+
+# Format: alarm_YYYYMMDDHHMM or reminder_YYYYMMDDHHMM or snooze_YYYYMMDDHHMM
+```
+
+### Audio Output
+
+Alarms play `/usr/share/sounds/alarm.wav` via `aplay` (ALSA):
+
+```python
+def _play_alarm():
+    subprocess.Popen(["aplay", "/usr/share/sounds/alarm.wav"])
+```
+
+---
+
+## Memory Tools (LangMem)
+
+In addition to the action tools, the agent has access to memory tools provided by LangMem:
+
+### manage_memory_tool
+
+Allows the agent to save new memories about the user.
+
+```python
+create_manage_memory_tool(namespace=("memories", "{user_id}"))
+```
+
+### search_memory_tool
+
+Allows the agent to search stored memories for relevant context.
+
+```python
+create_search_memory_tool(namespace=("memories", "{user_id}"))
+```
+
+See [Memory System](Memory-System) for detailed documentation.
+
+---
+
+## Tool Registry
+
+Tools are registered and managed through the `ToolRegistry` class:
+
+```python
+class ToolRegistry:
+    """Registry pattern for managing tools."""
+    
+    def register(self, tool: Tool, metadata: Optional[ToolMetadata] = None):
+        """Register a tool with optional metadata."""
+        
+    def get(self, name: str) -> Optional[Tool]:
+        """Get a tool by name."""
+        
+    def get_all(self) -> List[Tool]:
+        """Get all registered tools."""
+        
+    def get_by_category(self, category: str) -> List[Tool]:
+        """Get tools by category."""
+        
+    def get_available(self) -> List[Tool]:
+        """Get tools that have their required API keys configured."""
+```
+
+### Tool Metadata
+
+```python
+@dataclass
+class ToolMetadata:
+    name: str
+    description: str
+    category: str  # "information", "media", "smart_home", "productivity"
+    requires_api_key: bool = False
+    api_key_env_var: Optional[str] = None
+```
+
+---
+
+## Creating Custom Tools
+
+### Step 1: Create Tool File
+
+```python
+# src/tools/my_tool.py
+from langchain_core.tools import tool
+from .env_utils import get_env
+
+@tool
+async def my_tool(query: str) -> str:
+    """Description for the LLM to understand when to use this tool.
+    
+    Args:
+        query: What the user wants
+    
+    Returns:
+        Result string
+    """
+    api_key = get_env("MY_API_KEY")
+    if not api_key:
+        return "My tool is not configured. Add MY_API_KEY to settings."
+    
+    # Your implementation
+    result = await do_something(query, api_key)
+    return f"Result: {result}"
+```
+
+### Step 2: Register Tool
+
+```python
+# src/tools/__init__.py
+from .my_tool import my_tool
+
+__all__ = [..., "my_tool"]
+```
+
+```python
+# src/tools/registry.py
+from .my_tool import my_tool
+
+registry.register(
+    my_tool,
+    ToolMetadata(
+        name="my_tool",
+        description="Does something useful",
+        category="custom",
+        requires_api_key=True,
+        api_key_env_var="MY_API_KEY"
+    )
+)
+```
+
+### Step 3: Add to get_all_tools()
+
+```python
+def get_all_tools() -> List[Tool]:
+    from .my_tool import my_tool
+    
+    # ... existing registrations ...
+    
+    registry.register(my_tool, ToolMetadata(...))
+    
+    return registry.get_available()
+```
+
+---
+
+## Next Steps
+
+- Learn about [Memory System](Memory-System) for persistent context
+- See [Configuration](Configuration) for all environment variables
+- Explore the [API Reference](API-Reference) for HTTP endpoints

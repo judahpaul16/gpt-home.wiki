@@ -1,0 +1,360 @@
+# 🏗️ Architecture
+
+This page provides a comprehensive overview of GPT Home's system architecture, including component interactions, data flow, and design patterns used.
+
+## System Overview
+
+GPT Home follows a modular, layered architecture designed for extensibility and maintainability.
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                              PRESENTATION LAYER                             │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  ┌─────────────────┐  ┌─────────────────┐  ┌─────────────────────────────┐  │
+│  │  Voice I/O      │  │  Web Interface  │  │  OLED Display               │  │
+│  │  ┌───────────┐  │  │  (React SPA)    │  │  (SSD1306 128x32)           │  │
+│  │  │ Mic (STT) │  │  │                 │  │                             │  │
+│  │  │ Speaker   │  │  │  Settings       │  │  - IP Address               │  │
+│  │  │ (TTS/gTTS)│  │  │  Event Logs     │  │  - CPU Temp                 │  │
+│  │  └───────────┘  │  │  Integrations   │  │  - Status Messages          │  │
+│  └─────────────────┘  └─────────────────┘  └─────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                    │
+                                    ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                              APPLICATION LAYER                              │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  ┌─────────────────────────────────────────────────────────────────────┐    │
+│  │                        FastAPI Backend (backend.py)                 │    │
+│  │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌────────────┐  │    │
+│  │  │ /settings   │  │ /logs       │  │ /spotify-*  │  │ /hue-*     │  │    │
+│  │  │ /api/*      │  │ /logs/stream│  │ /calendar-* │  │ /weather   │  │    │
+│  │  └─────────────┘  └─────────────┘  └─────────────┘  └────────────┘  │    │
+│  └─────────────────────────────────────────────────────────────────────┘    │
+│                                    │                                        │
+│  ┌─────────────────────────────────▼───────────────────────────────────┐    │
+│  │                     Action Router (routes.py)                       │    │
+│  │                                                                     │    │
+│  │   action_router(text, user_id, thread_id) -> str                    │    │
+│  │                                                                     │    │
+│  │   • Initializes persistence (PostgreSQL/InMemory)                   │    │
+│  │   • Creates/retrieves singleton agent instance                      │    │
+│  │   • Invokes agent with user input                                   │    │
+│  │   • Triggers background memory processing                           │    │
+│  └─────────────────────────────────────────────────────────────────────┘    │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                    │
+                                    ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                                AGENT LAYER                                  │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  ┌─────────────────────────────────────────────────────────────────────┐    │
+│  │                    GPTHomeAgent (agent/core.py)                     │    │
+│  │                                                                     │    │
+│  │  ┌─────────────┐    ┌──────────────┐    ┌────────────────────────┐  │    │
+│  │  │ AgentConfig │    │ LangGraph    │    │ LangMem Memory Tools   │  │    │
+│  │  │             │───▶│ ReAct Agent  │◀───│ create_manage_memory  │  │    │
+│  │  │ • model     │    │              │    │ create_search_memory   │  │    │
+│  │  │ • temp      │    │ ChatLiteLLM  │    └────────────────────────┘  │    │
+│  │  │ • max_tok   │    └──────┬───────┘                                │    │
+│  │  └─────────────┘           │                                        │    │
+│  │                            ▼                                        │    │
+│  │  ┌──────────────────────────────────────────────────────────────┐   │    │
+│  │  │                      Tool Registry                           │   │    │
+│  │  │  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌─────┐ │   │    │
+│  │  │  │ Weather  │ │ Spotify  │ │  Lights  │ │ Calendar │ │Alarm│ │   │    │
+│  │  │  └──────────┘ └──────────┘ └──────────┘ └──────────┘ └─────┘ │   │    │
+│  │  └──────────────────────────────────────────────────────────────┘   │    │
+│  └─────────────────────────────────────────────────────────────────────┘    │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                    │
+                                    ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                              PERSISTENCE LAYER                              │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  ┌────────────────────────┐    ┌────────────────────────────────────────┐   │
+│  │  AsyncPostgresSaver    │    │  AsyncPostgresStore                    │   │
+│  │  (Checkpointer)        │    │  (Memory Store)                        │   │
+│  │                        │    │                                        │   │
+│  │  • Conversation state  │    │  • Semantic memories (user prefs)      │   │
+│  │  • Thread continuity   │    │  • Episodic memories (interactions)    │   │
+│  │  • Message history     │    │  • Vector embeddings (pgvector)        │   │
+│  └───────────┬────────────┘    └───────────────────┬────────────────────┘   │
+│              │                                      │                       │
+│              └──────────────────┬───────────────────┘                       │
+│                                 ▼                                           │
+│  ┌─────────────────────────────────────────────────────────────────────┐    │
+│  │              PostgreSQL + pgvector Extension                        │    │
+│  │                                                                     │    │
+│  │   • checkpoints table - LangGraph conversation state                │    │
+│  │   • store table - LangMem semantic memory storage                   │    │
+│  │   • Vector similarity search (cosine distance)                      │    │
+│  │   • Embedding index (1536 dims for text-embedding-3-small)          │    │
+│  └─────────────────────────────────────────────────────────────────────┘    │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## Docker Services Architecture
+
+GPT Home runs as two Docker services orchestrated via `docker-compose.yml`:
+
+```
+┌───────────────────────────────────────────────────────────────┐
+│                    Docker Compose Network                     │
+│                     (network_mode: host)                      │
+├───────────────────────────────────────────────────────────────┤
+│                                                               │
+│  ┌──────────────────────┐    ┌──────────────────────────────┐ │
+│  │   db (PostgreSQL)    │    │   app (GPT Home)             │ │
+│  │                      │    │                              │ │
+│  │   Image:             │    │   Image:                     │ │
+│  │   pgvector/pgvector  │◀───│   judahpaul/gpt-home:latest │ │
+│  │   :0.8.1-pg18        │    │                              │ │
+│  │                      │    │   Volumes:                   │ │
+│  │   Port: 5432         │    │   - settings.json            │ │
+│  │                      │    │   - .env files               │ │
+│  │   Volume:            │    │   - /dev/snd (audio)         │ │
+│  │   app-postgres-data  │    │   - /dev/shm                 │ │
+│  │                      │    │                              │ │
+│  │   Healthcheck:       │    │   Privileged: true           │ │
+│  │   pg_isready         │    │   depends_on: db (healthy)   │ │
+│  └──────────────────────┘    └──────────────────────────────┘ │
+│                                                               │
+└───────────────────────────────────────────────────────────────┘
+```
+
+### Service Details
+
+| Service | Image | Purpose | Dependencies |
+|---------|-------|---------|--------------|
+| `db` | `pgvector/pgvector:0.8.1-pg18-trixie` | PostgreSQL with vector extension | None |
+| `app` | `judahpaul/gpt-home:latest` | Main application | `db` (healthy) |
+
+---
+
+## Component Interaction Diagram
+
+```
+┌──────────────────────────────────────────────────────────────────────────┐
+│                           Main Loop (app.py)                             │
+│                                                                          │
+│   while True:                                                            │
+│       1. Display "Listening" on OLED                                     │
+│       2. listen() → text via SpeechRecognition                           │
+│       3. Check for keyword ("hey gpt")                                   │
+│       4. Extract actual query                                            │
+│       5. action_router(query) → response                                 │
+│       6. speak(response) + updateLCD(response)                           │
+│                                                                          │
+└────────────────────────────────────┬─────────────────────────────────────┘
+                                     │
+                    ┌────────────────┼────────────────┐
+                    │                │                │
+                    ▼                ▼                ▼
+          ┌─────────────┐  ┌─────────────┐  ┌─────────────────┐
+          │   listen()  │  │   speak()   │  │  action_router  │
+          │             │  │             │  │                 │
+          │ Microphone  │  │ gTTS/pyttsx │  │  LangGraph      │
+          │ → Google    │  │ → Speaker   │  │  Agent          │
+          │ Speech API  │  │             │  │                 │
+          └─────────────┘  └─────────────┘  └────────┬────────┘
+                                                     │
+                              ┌───────────────────────┤
+                              │                       │
+                              ▼                       ▼
+                    ┌─────────────────┐     ┌─────────────────┐
+                    │  Tool Selection │     │ Memory Search   │
+                    │                 │     │                 │
+                    │  ReAct Loop:    │     │  Semantic query │
+                    │  Think → Act →  │     │  on pgvector    │
+                    │  Observe        │     │                 │
+                    └────────┬────────┘     └─────────────────┘
+                             │
+           ┌─────────────────┼─────────────────┐
+           │                 │                 │
+           ▼                 ▼                 ▼
+     ┌──────────┐     ┌──────────┐     ┌──────────┐
+     │ Weather  │     │ Spotify  │     │ Calendar │
+     │          │     │          │     │          │
+     │ Open-    │     │ Spotipy  │     │ CalDAV   │
+     │ Meteo    │     │ API      │     │ Client   │
+     └──────────┘     └──────────┘     └──────────┘
+```
+
+---
+
+## Design Patterns Used
+
+GPT Home implements several software design patterns for maintainability:
+
+### 1. Singleton Pattern
+The agent instance is created once and reused:
+
+```python
+# routes.py
+_agent_instance: Optional[GPTHomeAgent] = None
+
+async def _get_agent() -> GPTHomeAgent:
+    global _agent_instance
+    if _agent_instance is None:
+        # Create and initialize once
+        _agent_instance = GPTHomeAgent(config, checkpointer, store)
+    return _agent_instance
+```
+
+### 2. Factory Pattern
+Agent and memory store creation via factory functions:
+
+```python
+# agent/core.py
+async def create_agent(config: Optional[AgentConfig] = None) -> GPTHomeAgent:
+    """Factory function to create and initialize an agent."""
+    ...
+
+# memory/store.py
+async def create_memory_store(database_url: Optional[str] = None) -> BaseStore:
+    """Factory to create PostgreSQL or in-memory store."""
+    ...
+```
+
+### 3. Builder Pattern
+Fluent configuration building:
+
+```python
+# agent/config.py
+config = AgentConfig.builder() \
+    .with_model("gpt-4o-mini") \
+    .with_temperature(0.7) \
+    .with_max_tokens(1024) \
+    .with_database_url("postgresql://...") \
+    .build()
+```
+
+### 4. Strategy Pattern
+Tool selection based on user intent:
+
+```python
+# tools/registry.py
+class ToolRegistry:
+    """Registry pattern for managing tools."""
+    
+    def get_by_category(self, category: str) -> List[Tool]:
+        """Get tools by category (strategy selection)."""
+        ...
+```
+
+### 5. Facade Pattern
+Simplified memory management interface:
+
+```python
+# memory/manager.py
+class MemoryManager:
+    """Facade for semantic and episodic memory operations."""
+    
+    async def add_semantic_memory(self, content: str, user_id: str):
+        """Simple interface hiding LangMem complexity."""
+        ...
+```
+
+### 6. Template Method Pattern
+Abstract base class for agents:
+
+```python
+# agent/core.py
+class BaseAgent(ABC):
+    @abstractmethod
+    async def invoke(self, text: str, **kwargs) -> str:
+        pass
+    
+    @abstractmethod
+    async def stream(self, text: str, **kwargs):
+        pass
+```
+
+---
+
+## Data Flow: Voice Command Processing
+
+```
+┌─────────┐    ┌──────────┐    ┌────────────┐    ┌───────────┐
+│  User   │──▶│ listen() │───▶│   Check    │──▶│ Extract   │
+│ Speaks  │    │          │    │  Keyword   │    │  Query    │
+└─────────┘    └──────────┘    └────────────┘    └─────┬─────┘
+                                                       │
+                                                       ▼
+┌─────────┐    ┌──────────┐    ┌────────────┐    ┌───────────┐
+│ Output  │◀──│ speak()   │◀──│ Background │◀──│  Agent    │
+│ to User │    │ updateLCD│    │  Memory    │    │  Invoke   │
+└─────────┘    └──────────┘    │  Process   │    └───────────┘
+                               └────────────┘
+```
+
+### Step-by-Step Flow
+
+1. **Voice Input** (`common.py`)
+   - `listen()` captures audio via microphone
+   - Uses Google Speech Recognition for STT
+   - Returns transcribed text
+
+2. **Keyword Detection** (`app.py`)
+   - Checks if "hey gpt" (configurable) is in text
+   - Extracts the actual query after keyword
+
+3. **Agent Processing** (`routes.py`, `agent/core.py`)
+   - `action_router()` is the main entry point
+   - Agent searches memory for relevant context
+   - ReAct loop: Think → Select Tool → Execute → Observe
+   - Returns response string
+
+4. **Background Memory** (`routes.py`)
+   - Non-blocking task extracts memories
+   - Stores semantic/episodic memories in PostgreSQL
+
+5. **Output** (`common.py`)
+   - `speak()` converts response to speech (gTTS)
+   - `updateLCD()` displays on OLED screen
+
+---
+
+## Database Schema
+
+PostgreSQL with pgvector stores both checkpoints and memories:
+
+```sql
+-- LangGraph Checkpoints (conversation state)
+CREATE TABLE checkpoints (
+    thread_id TEXT,
+    checkpoint_ns TEXT,
+    checkpoint_id TEXT,
+    parent_checkpoint_id TEXT,
+    type TEXT,
+    checkpoint JSONB,
+    metadata JSONB,
+    PRIMARY KEY (thread_id, checkpoint_ns, checkpoint_id)
+);
+
+-- LangMem Memory Store (semantic search)
+CREATE TABLE store (
+    prefix TEXT,
+    key TEXT,
+    value JSONB,
+    created_at TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ,
+    embedding VECTOR(1536),  -- pgvector
+    PRIMARY KEY (prefix, key)
+);
+
+-- Vector similarity index
+CREATE INDEX store_embedding_idx 
+ON store USING ivfflat (embedding vector_cosine_ops);
+```
+
+---
+
+## Next Steps
+
+- Learn about the [Agent System](Agent-System) in detail
+- Explore the [Memory System](Memory-System)
+- See all available [Tools](Tools-Reference)
