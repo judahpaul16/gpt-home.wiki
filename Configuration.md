@@ -294,63 +294,88 @@ config = AgentConfig.from_settings()
 
 ## Docker Compose Configuration
 
-The `docker-compose.yml` defines three services - nginx (reverse proxy), PostgreSQL, and the main app:
+GPT Home uses Docker Compose profiles to separate development and production environments. The default profile is `prod` (set via `COMPOSE_PROFILES=prod` in `.env`).
+
+### Profiles
+
+| Profile | Command | Services |
+|---------|---------|----------|
+| `prod` (default) | `docker-compose up -d` | `db`, `nginx`, `app`, `web`, `spotifyd` |
+| `dev` | `COMPOSE_PROFILES=dev docker-compose up` | `db`, `nginx`, `app`, `web-dev`, `spotifyd` |
+
+> **Note:** The `app` service runs both the voice assistant (`app.py`) and FastAPI backend (`backend.py`). The `web`/`web-dev` services only handle frontend serving.
+
+### Production Configuration
 
 ```yaml
 services:
   db:
     image: pgvector/pgvector:0.8.1-pg18-trixie
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB:-gpt_home}
-      POSTGRES_USER: ${POSTGRES_USER:-gpt_home}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gpt_home_secret}
-    volumes:
-      - app-postgres-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gpt_home}"]
-
+    # Always runs (no profile)
+    
   nginx:
     image: nginx:alpine
+    # Always runs - routes /api to app, static to web
     ports:
       - "80:80"
     volumes:
       - ./contrib/nginx.conf:/etc/nginx/nginx.conf:ro
-    depends_on:
-      - app
 
-  app:
-    image: judahpaul/gpt-home:latest
-    env_file: .env
-    environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
-    volumes:
-      - ./src/settings.json:/app/src/settings.json
-      - ./.env:/app/.env
-    depends_on:
-      db:
-        condition: service_healthy
+  web:
+    build:
+      dockerfile: compose/web/Dockerfile
+    profiles: [prod]
     expose:
       - "8000"
+
+  app:
+    build:
+      dockerfile: compose/app/Dockerfile
+    profiles: [prod]
+    devices:
+      - /dev/snd:/dev/snd
     privileged: true
+
+  spotifyd:
+    build:
+      dockerfile: compose/spotifyd/Dockerfile
+    profiles: [prod]
+    network_mode: host  # Required for Avahi mDNS
+```
+
+### Development Configuration
+
+```yaml
+  web-dev:
+    build:
+      dockerfile: compose/web/Dockerfile.dev
+    profiles: [dev]
+    ports:
+      - "3000:3000"  # React dev server
+      - "8000:8000"  # FastAPI
+    volumes:
+      - ./src:/app/src  # Hot reload
+    environment:
+      CHOKIDAR_USEPOLLING: "true"
 ```
 
 ### Nginx Configuration
 
-The nginx reverse proxy is configured in `contrib/nginx.conf` with SSE-optimized settings:
+The nginx reverse proxy (`contrib/nginx.conf`) includes SSE-optimized settings:
 
 - `proxy_buffering off` - Disables response buffering for real-time streaming
 - `chunked_transfer_encoding off` - Required for SSE
 - `proxy_read_timeout 86400s` - 24-hour timeout for long-lived SSE connections
 
-### Volume Mounts
+### Volume Mounts (Production)
 
-| Host Path | Container Path | Purpose |
-|-----------|----------------|---------|
-| `./src/settings.json` | `/app/src/settings.json` | Runtime settings |
-| `./.env` | `/app/.env` | Environment variables |
-| `./contrib/nginx.conf` | `/etc/nginx/nginx.conf` | Nginx configuration |
-| `/etc/asound.conf` | `/etc/asound.conf` | ALSA config |
-| `/dev/snd` | `/dev/snd` | Audio devices |
+| Host Path | Container Path | Service | Purpose |
+|-----------|----------------|---------|---------|
+| `./src/settings.json` | `/app/src/settings.json` | web, app | Runtime settings |
+| `./.env` | `/app/.env` | all | Environment variables |
+| `./contrib/nginx.conf` | `/etc/nginx/nginx.conf` | nginx | Nginx configuration |
+| `/etc/asound.conf` | `/etc/asound.conf` | app, spotifyd | ALSA config |
+| `/dev/snd` | `/dev/snd` | app, spotifyd | Audio devices |
 
 ---
 

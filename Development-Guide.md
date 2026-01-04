@@ -14,7 +14,9 @@ This page covers local development setup, Docker builds, testing, and contributi
 | Docker Compose | 2.x | Service orchestration |
 | Git | 2.x+ | Version control |
 
-### Quick Start
+### Quick Start (Docker Dev Profile)
+
+The easiest way to develop is using the Docker `dev` profile with hot reload:
 
 ```bash
 # Clone repository
@@ -27,11 +29,24 @@ cp .env.example .env
 # Edit .env with your API key
 nano .env
 
-# Start with Docker
-docker-compose up -d
+# Start development environment
+COMPOSE_PROFILES=dev docker-compose up
 
-# View logs
-docker-compose logs -f app
+# Access:
+# - React Dev Server: http://localhost:3000
+# - FastAPI Backend:  http://localhost:8000
+# - API Docs:         http://localhost:8000/docs
+```
+
+Changes to files in `./src/frontend` are automatically hot-reloaded.
+
+### Production Profile
+
+For testing the production build locally:
+
+```bash
+docker-compose up -d
+docker-compose logs -f
 ```
 
 ---
@@ -42,15 +57,22 @@ docker-compose logs -f app
 gpt-home/
 ├── .env                    # Environment configuration (create from .env.example)
 ├── .env.example            # Environment template
-├── docker-compose.yml      # Service definitions
-├── Dockerfile              # Container build instructions
-├── README.md               # Project documentation
-├── CONTRIBUTING.md         # Contribution guidelines
+├── docker-compose.yml      # Service definitions with profiles
+├── compose/                # Dockerfiles for each service
+│   ├── app/
+│   │   └── Dockerfile      # Voice assistant + FastAPI backend
+│   ├── web/
+│   │   ├── Dockerfile      # Production: multi-stage React build → nginx
+│   │   └── Dockerfile.dev  # Development: React dev server (hot reload)
+│   └── spotifyd/
+│       ├── Dockerfile      # Spotify Connect + Avahi
+│       └── entrypoint.sh
 ├── contrib/
-│   ├── setup.sh            # Automated setup script
+│   ├── setup.sh            # Automated Pi setup script
+│   ├── nginx.conf          # Nginx reverse proxy config
 │   └── alarm.wav           # Alarm sound file
 ├── src/
-│   ├── app.py              # Main application entry
+│   ├── app.py              # Main voice assistant entry
 │   ├── backend.py          # FastAPI application
 │   ├── common.py           # Shared utilities
 │   ├── routes.py           # Action router
@@ -80,6 +102,33 @@ gpt-home/
 │       │   └── components/
 │       └── build/          # Production build
 └── screenshots/            # Documentation images
+```
+
+---
+
+## Docker Compose Profiles
+
+GPT Home uses [Docker Compose profiles](https://docs.docker.com/compose/profiles/) to separate development and production services:
+
+| Profile | Services | Use Case |
+|---------|----------|----------|
+| `dev` | `db`, `nginx`, `app`, `web-dev`, `spotifyd` | Local development with React hot reload |
+| `prod` | `db`, `nginx`, `app`, `web`, `spotifyd` | Production deployment |
+
+> **Note:** The `app` service runs both the voice assistant (`app.py`) and FastAPI backend (`backend.py`). The `web` service only serves pre-built React static files. In `dev` mode, `web-dev` provides React hot reload.
+
+```bash
+# Development (default profile is prod, so override with COMPOSE_PROFILES)
+COMPOSE_PROFILES=dev docker-compose up
+
+# Production (default)
+docker-compose up -d
+
+# Build specific profile
+docker-compose build
+
+# View logs
+docker-compose logs -f app
 ```
 
 ---

@@ -53,7 +53,7 @@ GPT Home follows a modular, layered architecture designed for extensibility and 
 │  │                                                                     │    │
 │  │  ┌─────────────┐    ┌──────────────┐    ┌────────────────────────┐  │    │
 │  │  │ AgentConfig │    │ LangGraph    │    │ LangMem Memory Tools   │  │    │
-│  │  │             │───▶│ ReAct Agent  │◀───│ create_manage_memory  │  │    │
+│  │  │             │───▶│ ReAct Agent │◀───│ create_manage_memory  │   │    │
 │  │  │ • model     │    │              │    │ create_search_memory   │  │    │
 │  │  │ • temp      │    │ ChatLiteLLM  │    └────────────────────────┘  │    │
 │  │  │ • max_tok   │    └──────┬───────┘                                │    │
@@ -98,50 +98,74 @@ GPT Home follows a modular, layered architecture designed for extensibility and 
 
 ## Docker Services Architecture
 
-GPT Home runs as three Docker services orchestrated via `docker-compose.yml`:
+GPT Home uses a **microservices architecture** with Docker Compose profiles:
+
+### Production Profile (`--profile prod`)
 
 ```
 ┌───────────────────────────────────────────────────────────────────────────┐
 │                        Docker Compose Network                             │
 ├───────────────────────────────────────────────────────────────────────────┤
 │                                                                           │
-│  ┌─────────────────┐                                                      │
-│  │   nginx         │  ◀──── Port 80 (external)                            │
-│  │   (Reverse      │                                                      │
-│  │    Proxy)       │  SSE: proxy_buffering off                            │
-│  │                 │       chunked_transfer_encoding off                  │
-│  │   Image:        │       proxy_read_timeout 86400s                      │
-│  │   nginx:alpine  │                                                      │
+│  ┌─────────────────┐       ┌─────────────────┐                            │
+│  │   nginx         │       │   spotifyd      │  ◀── network_mode: host   │
+│  │   (Reverse      │       │   + Avahi       │      (for mDNS discovery)  │
+│  │    Proxy)       │       │                 │                            │
+│  │   Port 80       │       │   Spotify       │                            │
+│  │                 │       │   Connect +     │                            │
+│  │   Routes:       │       │   gpt-home.local│                            │
+│  │   /api/* → app  │       └─────────────────┘                            │
+│  │   /* → web      │                                                      │
 │  └────────┬────────┘                                                      │
 │           │                                                               │
-│           ▼                                                               │
-│  ┌─────────────────┐    ┌──────────────────────────────────────────────┐  │
-│  │   db            │    │   app (GPT Home)                             │  │
-│  │   (PostgreSQL)  │    │                                              │  │
-│  │                 │    │   Image: judahpaul/gpt-home:latest           │  │
-│  │   Image:        │◀───│                                              │  │
-│  │   pgvector/     │    │   Exposes: 8000 (internal only)              │  │
-│  │   pgvector      │    │                                              │  │
-│  │                 │    │   Volumes:                                   │  │
-│  │   Volume:       │    │   - settings.json                            │  │
-│  │   app-postgres- │    │   - .env files                               │  │
-│  │   data          │    │   - /dev/snd (audio)                         │  │
-│  │                 │    │   - /dev/shm                                 │  │
-│  │                 │    │                                              │  │
-│  │   Healthcheck:  │    │   Privileged: true                           │  │
-│  │   pg_isready    │    │   depends_on: db (healthy)                   │  │
-│  └─────────────────┘    └──────────────────────────────────────────────┘  │
+│           ├────────────────────────────────┐                              │
+│           ▼                                ▼                              │
+│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐        │
+│  │   db            │    │   app           │    │   web           │        │
+│  │   (PostgreSQL)  │    │   (Voice +      │    │   (Static       │        │
+│  │                 │    │    Backend)     │    │    Frontend)    │        │
+│  │   pgvector/     │◀──│                 │    │                 │        │
+│  │   pgvector      │    │   app.py +      │    │   React build   │        │
+│  │                 │    │   backend.py    │    │   served via    │        │
+│  │   Volume:       │    │   Port 8000     │    │   nginx:alpine  │        │
+│  │   postgres-data │    │                 │    │                 │        │
+│  │                 │    │   compose/app/  │    │   compose/web/  │        │
+│  └─────────────────┘    └─────────────────┘    └─────────────────┘        │
+│                                                                           │
+└───────────────────────────────────────────────────────────────────────────┘
+```
+
+### Development Profile (`--profile dev`)
+
+```
+┌───────────────────────────────────────────────────────────────────────────┐
+│                        Docker Compose Network                             │
+├───────────────────────────────────────────────────────────────────────────┤
+│                                                                           │
+│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────────┐    │
+│  │   db            │    │   app           │    │   web-dev           │    │
+│  │   (PostgreSQL)  │    │   (Voice +      │    │                     │    │
+│  │                 │    │    Backend)     │    │   React Dev Server  │    │
+│  │   pgvector      │◀──│                 │    │   (port 3000)       │    │
+│  │                 │    │   app.py +      │    │                     │    │
+│  │                 │    │   backend.py    │    │   Volume: ./src/    │    │
+│  │                 │    │   Port 8000     │    │   frontend mounted  │    │
+│  │                 │    │                 │    │   for hot reload    │    │
+│  └─────────────────┘    └─────────────────┘    └─────────────────────┘    │
 │                                                                           │
 └───────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### Service Details
 
-| Service | Image | Purpose | Dependencies |
-|---------|-------|---------|--------------|
-| `nginx` | `nginx:alpine` | Reverse proxy, SSE handling | `app` |
-| `db` | `pgvector/pgvector:0.8.1-pg18-trixie` | PostgreSQL with vector extension | None |
-| `app` | `judahpaul/gpt-home:latest` | Main application | `db` (healthy) |
+| Service | Image/Dockerfile | Purpose | Profile |
+|---------|------------------|---------|---------|
+| `db` | `pgvector/pgvector:0.8.1-pg18-trixie` | PostgreSQL + pgvector | always |
+| `nginx` | `nginx:alpine` | Reverse proxy, routes API→app, static→web | always |
+| `app` | `compose/app/Dockerfile` | Voice assistant (app.py) + FastAPI backend (backend.py) | always |
+| `web` | `compose/web/Dockerfile` | Pre-built React static files (multi-stage nginx) | prod |
+| `web-dev` | `compose/web/Dockerfile.dev` | React dev server with hot reload | dev |
+| `spotifyd` | `compose/spotifyd/Dockerfile` | Spotify Connect + Avahi mDNS | always |
 
 ---
 
