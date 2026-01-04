@@ -241,11 +241,12 @@ docker-compose exec app bash
 # Python REPL
 docker-compose exec app /env/bin/python
 
-# Check supervisor status
-docker-compose exec app supervisorctl status
+# Check container status
+docker-compose ps
 
-# View specific logs
-docker-compose exec app tail -f /app/src/events.log
+# View service logs
+docker-compose logs -f app
+docker-compose logs -f spotifyd
 
 # Test agent directly
 docker-compose exec app /env/bin/python -c "

@@ -301,43 +301,31 @@ allow-interfaces=eth0,wlan0
 
 ---
 
-## Supervisor Configuration
+## Docker Service Architecture
 
-Services are managed by Supervisor. Configuration is embedded in the Dockerfile:
+GPT Home uses a microservices architecture with Docker Compose. Each service runs in its own container:
 
-```ini
-[supervisord]
-nodaemon=true
-logfile=/dev/null
-logfile_maxbytes=0
-
-[program:avahi]
-command=/bin/bash /usr/local/bin/start_avahi.sh
-stdout_logfile=/dev/fd/1
-stdout_logfile_maxbytes=0
-redirect_stderr=true
-
-[program:spotifyd]
-command=/usr/local/bin/spotifyd --no-daemon
-stdout_logfile=/dev/fd/1
-stdout_logfile_maxbytes=0
-redirect_stderr=true
-
-[program:app]
-command=/env/bin/python -m uvicorn backend:app --host 0.0.0.0 --port 80
-directory=/app/src
-stdout_logfile=/dev/fd/1
-stdout_logfile_maxbytes=0
-redirect_stderr=true
-```
+| Service | Purpose | Container |
+|---------|---------|-----------|
+| `db` | PostgreSQL + pgvector for memory storage | `gpt-home-db-1` |
+| `nginx` | Reverse proxy routing | `gpt-home-nginx-1` |
+| `app` | Voice assistant + FastAPI backend | `gpt-home-app-1` |
+| `web` | React frontend (production) | `gpt-home-web-1` |
+| `spotifyd` | Spotify Connect + Avahi mDNS | `gpt-home-spotifyd-1` |
 
 ### Service Management
 
 ```bash
-# Inside container
-docker-compose exec app supervisorctl status
-docker-compose exec app supervisorctl restart app
-docker-compose exec app supervisorctl restart spotifyd
+# View container logs
+docker-compose logs -f app
+docker-compose logs -f spotifyd
+
+# Restart individual services
+docker-compose restart app
+docker-compose restart spotifyd
+
+# Check container status
+docker-compose ps
 ```
 
 ---

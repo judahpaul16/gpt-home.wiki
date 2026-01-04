@@ -563,7 +563,7 @@ Get the device's local IP address.
 
 ### POST /gptRestart
 
-Restart the GPT Home application.
+Restart the GPT Home application container. Triggers a graceful shutdown of the app process, and Docker's `restart: unless-stopped` policy automatically restarts the container.
 
 ```json
 // Response
@@ -574,7 +574,7 @@ Restart the GPT Home application.
 
 ### POST /spotifyRestart
 
-Restart the Spotifyd daemon.
+Restart the Spotifyd container via Docker.
 
 ```json
 // Response
@@ -585,7 +585,7 @@ Restart the Spotifyd daemon.
 
 ### POST /reboot
 
-Reboot the Raspberry Pi.
+Reboot the Raspberry Pi host system (requires privileged container).
 
 ```json
 // Response
@@ -596,7 +596,7 @@ Reboot the Raspberry Pi.
 
 ### POST /shutdown
 
-Shutdown the Raspberry Pi.
+Shutdown the Raspberry Pi host system (requires privileged container).
 
 ```json
 // Response
