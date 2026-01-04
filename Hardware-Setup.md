@@ -468,37 +468,29 @@ Blinka supports:
 
 ### HDMI Display Not Detected
 
-**Raspberry Pi requires HDMI to be connected at boot time by default.** To enable HDMI hotplug support:
+**The setup script automatically configures HDMI settings.** When you run `setup.sh`, it adds the following to `/boot/config.txt`:
 
-1. **Enable HDMI hotplug** in `/boot/config.txt`:
-```bash
-sudo nano /boot/config.txt
+- `hdmi_force_hotplug=1` - Enables HDMI even without display at boot
+- `hdmi_drive=2` - Forces HDMI mode (not DVI) for proper signal detection
+- `hdmi_blanking=0` - Prevents HDMI from going to standby
 
-# Add these lines:
-hdmi_force_hotplug=1
-hdmi_drive=2
-```
+If you're still having issues after running setup.sh and rebooting:
 
-2. **Reboot** after making changes:
-```bash
-sudo reboot
-```
-
-3. **Check if framebuffer exists**:
+1. **Check if framebuffer exists**:
 ```bash
 ls -la /dev/fb*
 # Should show /dev/fb0 if HDMI is detected
 ```
 
-4. **Check DRM status**:
+2. **Check DRM status**:
 ```bash
 cat /sys/class/drm/card*/status
 # Should show "connected" for active displays
 ```
 
-5. **Use the Refresh button** in Settings → Display to re-detect displays without restarting the service.
+3. **Use the Refresh button** in Settings → Display to re-detect displays without restarting the service.
 
-6. **For Docker containers**, ensure proper device access. The `privileged: true` setting in docker-compose.yml grants access to all devices including `/dev/fb*`.
+4. **For Docker containers**, ensure proper device access. The `privileged: true` setting in docker-compose.yml grants access to all devices including `/dev/fb*`.
 
 ### Display Hotswap
 
@@ -509,7 +501,108 @@ GPT Home supports display hotswapping - you can connect/disconnect displays with
 3. Click the **Refresh** button (🔄) to re-detect displays
 4. The display manager will reinitialize with the newly detected display
 
-> **Note:** For HDMI hotplug to work on Raspberry Pi, you must have `hdmi_force_hotplug=1` in your `/boot/config.txt`.
+**Auto-Detection:** GPT Home runs a background monitor that checks for display changes every 5 seconds. If `pyudev` is available, displays are detected instantly via udev events. If you connect a new display, it will be automatically detected and initialized without manual intervention.
+
+> **Note:** The setup script automatically configures `hdmi_force_hotplug=1` and `hdmi_drive=2` in `/boot/config.txt` for HDMI hotplug support.
+
+### Display Drivers
+
+GPT Home includes two display drivers for full graphical displays:
+
+| Driver | Device | Use Case |
+|--------|--------|----------|
+| **Framebuffer** | `/dev/fb0` | Legacy systems, Pi 3/4 with fkms driver |
+| **DRM** | `/dev/dri/card*` | Pi 5, modern systems with KMS driver |
+
+The system automatically selects the appropriate driver:
+- If `/dev/fb0` exists → Uses Framebuffer driver
+- If only `/dev/dri/card*` exists → Uses DRM driver (Raspberry Pi 5)
+
+The DRM driver works directly with the kernel's Direct Rendering Manager without requiring a framebuffer device.
+
+### Display Debug Information
+
+If displays aren't being detected, use the debug endpoint to see detailed information:
+
+```bash
+# From the host or via the web interface
+curl http://gpt-home.local/api/display/debug | jq
+```
+
+This shows:
+- Framebuffer devices (`/dev/fb*`)
+- DRM connectors and their status
+- DRI devices (`/dev/dri/*`)
+- HDMI configuration from `/boot/config.txt`
+
+**Common DRM connector status values:**
+- `connected` - Display is connected and should work
+- `disconnected` - No display connected
+- `unknown` - Status couldn't be determined
+
+### Raspberry Pi Display Detection
+
+GPT Home uses multiple detection methods for Raspberry Pi:
+
+1. **Framebuffer** (`/dev/fb0`) - Legacy and fkms drivers
+2. **DRM/KMS** (`/sys/class/drm/card*-*`) - vc4-kms-v3d driver
+3. **vcgencmd** - Pi firmware command
+4. **tvservice** - Legacy HDMI service
+5. **kmsprint** - KMS debug tool
+
+If using the newer `vc4-kms-v3d` driver (default on Pi 4/5), ensure:
+
+```bash
+# Check current driver in /boot/config.txt
+cat /boot/config.txt | grep dtoverlay
+
+# For KMS driver (recommended):
+dtoverlay=vc4-kms-v3d
+
+# For legacy driver (if KMS doesn't work):
+dtoverlay=vc4-fkms-v3d
+```
+
+### HDMI Still Not Detected
+
+If HDMI is physically connected but still not detected after running setup.sh and rebooting:
+
+1. **Check DRM connector status directly:**
+```bash
+cat /sys/class/drm/card*-*/status
+# Should show "connected" for the HDMI port
+```
+
+2. **Verify the display is powered on** - Some monitors need to be on before the Pi boots
+
+3. **Try forcing a resolution** in `/boot/config.txt`:
+```bash
+hdmi_group=1
+hdmi_mode=16  # 1080p 60Hz
+```
+
+4. **Check if the GPU firmware sees the display:**
+```bash
+vcgencmd get_lcd_info
+# or
+tvservice -s
+```
+
+5. **Try powering on HDMI manually:**
+```bash
+sudo tvservice -p
+```
+
+6. **For Docker**, ensure the container has device access:
+```yaml
+# docker-compose.yml
+app:
+  privileged: true
+  # or explicitly:
+  devices:
+    - /dev/fb0:/dev/fb0
+    - /dev/dri:/dev/dri
+```
 
 ### I2C OLED Not Working
 

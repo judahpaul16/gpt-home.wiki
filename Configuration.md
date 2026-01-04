@@ -132,6 +132,8 @@ Located at `src/settings.json`, this file contains runtime configuration editabl
 ```
 
 > **Note:** The `display_mode` and `gallery_interval` settings only apply to **full graphical displays** (TFT LCD, HDMI). I2C OLED displays are text-only and do not support display modes. See [Hardware Setup](Hardware-Setup#display-setup) for details.
+>
+> **OLED IP address / Docker networking:** The OLED now attempts to dynamically detect an appropriate IP address (best-effort) — typically the outbound interface address used to reach the network. If you need the host machine's LAN IP to be shown reliably, run the `app` service with host networking (add `network_mode: host` to the `app` service in docker-compose.yml). Ensure the container can access display devices (for example, `privileged: true` and device mappings such as `devices: - /dev/dri:/dev/dri - /dev/i2c-1:/dev/i2c-1`), then use Settings → Display → Refresh to re-detect and initialize the display.
 
 ### Settings Reference
 
@@ -432,7 +434,11 @@ CALDAV_PASSWORD=your-password
 | iCloud | `https://caldav.icloud.com/` |
 | Fastmail | `https://caldav.fastmail.com/dav/calendars/user/` |
 
-### OpenWeatherMap Setup
+### OpenWeatherMap Setup (Optional)
+
+Weather display works **automatically without any API key** using the free [Open-Meteo API](https://open-meteo.com/). Location is determined via IP geolocation if `lat`/`lon` are not set in settings.
+
+For more detailed weather data, you can optionally configure OpenWeatherMap:
 
 1. Get API key from [OpenWeatherMap](https://openweathermap.org/api)
 2. Add to `.env`:
@@ -440,7 +446,10 @@ CALDAV_PASSWORD=your-password
 OPEN_WEATHER_API_KEY=your-api-key
 ```
 
-*Note: Weather works without this using free Open-Meteo API*
+**Fallback behavior:**
+- If OpenWeatherMap API key is set → Uses OpenWeatherMap (more detailed data)
+- If no API key or API fails → Automatically falls back to Open-Meteo (free, no key required)
+- If no location configured → Uses IP geolocation to determine location
 
 ---
 

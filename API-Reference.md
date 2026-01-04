@@ -644,6 +644,123 @@ Delete an image from the gallery.
 }
 ```
 
+### POST /api/display/refresh
+
+Re-detect displays and reinitialize the display manager.
+
+```json
+// Response
+{
+  "success": true,
+  "message": "Display manager reinitialized"
+}
+```
+
+### POST /api/display/power-on
+
+Attempt to power on the display (useful for HDMI standby recovery).
+
+```json
+// Response
+{
+  "success": true,
+  "message": "Power-on signal sent"
+}
+```
+
+### GET /api/display/debug
+
+Get detailed display debug information for troubleshooting.
+
+```json
+// Response
+{
+  "framebuffers": ["/dev/fb0"],
+  "drm_connectors": [
+    {"name": "HDMI-A-1", "status": "connected"}
+  ],
+  "dri_devices": ["/dev/dri/card0", "/dev/dri/card1"],
+  "hdmi_config": {
+    "hdmi_force_hotplug": "1",
+    "hdmi_drive": "2"
+  }
+}
+```
+
+---
+
+## Audio Endpoints
+
+### GET /api/audio/devices
+
+Get list of available audio output devices.
+
+```json
+// Response
+{
+  "success": true,
+  "devices": [
+    {
+      "id": "hw:0,0",
+      "name": "bcm2835 Headphones",
+      "type": "alsa"
+    },
+    {
+      "id": "hw:1,0",
+      "name": "USB Audio Device",
+      "type": "alsa"
+    }
+  ],
+  "current": "hw:0,0"
+}
+```
+
+### POST /api/audio/device
+
+Set the audio output device.
+
+```json
+// Request
+{
+  "device": "hw:1,0"
+}
+
+// Response
+{
+  "success": true,
+  "current": "hw:1,0"
+}
+```
+
+### GET /api/audio/volume
+
+Get current audio volume level.
+
+```json
+// Response
+{
+  "success": true,
+  "volume": 75
+}
+```
+
+### POST /api/audio/volume
+
+Set audio volume level.
+
+```json
+// Request
+{
+  "volume": 80
+}
+
+// Response
+{
+  "success": true,
+  "volume": 80
+}
+```
+
 ---
 
 ## System Control Endpoints
