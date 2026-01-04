@@ -30,7 +30,7 @@ cp .env.example .env
 nano .env
 
 # Start development environment
-COMPOSE_PROFILES=dev docker compose up
+COMPOSE_PROFILES=dev docker-compose up
 
 # Access:
 # - Web Interface: http://localhost (nginx routes to web-dev)
@@ -46,10 +46,10 @@ For testing the production build locally:
 
 ```bash
 # Production is default (or explicitly set)
-docker compose up -d
-# or: COMPOSE_PROFILES=prod docker compose up -d
+docker-compose up -d
+# or: COMPOSE_PROFILES=prod docker-compose up -d
 
-docker compose logs -f
+docker-compose logs -f
 ```
 
 ---
@@ -126,16 +126,16 @@ GPT Home uses [Docker Compose profiles](https://docs.docker.com/compose/profiles
 
 ```bash
 # Development
-COMPOSE_PROFILES=dev docker compose up
+COMPOSE_PROFILES=dev docker-compose up
 
 # Production (default)
-docker compose up -d
+docker-compose up -d
 
 # Build specific profile
-docker compose build
+docker-compose build
 
 # View logs
-docker compose logs -f app
+docker-compose logs -f app
 ```
 
 ---
