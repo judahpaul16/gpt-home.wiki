@@ -19,7 +19,7 @@ The FastAPI application is defined in `src/backend.py` and serves:
 │  ┌─────────────────┐  ┌─────────────────┐  ┌─────────────────────────┐ │
 │  │   Static Files  │  │   API Routes    │  │   SSE Streaming         │ │
 │  │                 │  │                 │  │                         │ │
-│  │ /static/*       │  │ /settings       │  │ /logs/stream            │ │
+│  │ /static/*       │  │ /api/settings   │  │ /logs/stream            │ │
 │  │ /favicon.ico    │  │ /logs           │  │                         │ │
 │  │ /robot.gif      │  │ /connect-*      │  │ Server-Sent Events      │ │
 │  │ /* (React SPA)  │  │ /spotify-*      │  │ Real-time log updates   │ │
@@ -39,7 +39,7 @@ The FastAPI application is defined in `src/backend.py` and serves:
 
 ## Settings Endpoints
 
-### POST /settings
+### POST /api/settings
 
 Read or update application settings.
 

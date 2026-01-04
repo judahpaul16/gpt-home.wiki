@@ -444,12 +444,12 @@ Navigate to `http://gpt-home.local/settings`
 **Via API:**
 ```bash
 # Read settings
-curl -X POST http://gpt-home.local/settings \
+curl -X POST http://gpt-home.local/api/settings \
   -H "Content-Type: application/json" \
   -d '{"action": "read"}'
 
 # Update settings
-curl -X POST http://gpt-home.local/settings \
+curl -X POST http://gpt-home.local/api/settings \
   -H "Content-Type: application/json" \
   -d '{
     "action": "update",

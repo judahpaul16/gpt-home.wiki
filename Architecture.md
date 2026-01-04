@@ -27,8 +27,8 @@ GPT Home follows a modular, layered architecture designed for extensibility and 
 │  ┌─────────────────────────────────────────────────────────────────────┐    │
 │  │                        FastAPI Backend (backend.py)                 │    │
 │  │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌────────────┐  │    │
-│  │  │ /settings   │  │ /logs       │  │ /spotify-*  │  │ /hue-*     │  │    │
-│  │  │ /api/*      │  │ /logs/stream│  │ /calendar-* │  │ /weather   │  │    │
+│  │  │ /api/*      │  │ /logs       │  │ /spotify-*  │  │ /hue-*     │  │    │
+│  │  │             │  │ /logs/stream│  │ /calendar-* │  │ /weather   │  │    │
 │  │  └─────────────┘  └─────────────┘  └─────────────┘  └────────────┘  │    │
 │  └─────────────────────────────────────────────────────────────────────┘    │
 │                                    │                                        │
@@ -116,7 +116,6 @@ GPT Home uses a **microservices architecture** with Docker Compose profiles:
 │  │   Routes:       │       │   gpt-home.local│                            │
 │  │   /api/* → app  │       └─────────────────┘                            │
 │  │   /logs/*→ app  │                                                      │
-│  │   /settings→app │                                                      │
 │  │   /* → web:80   │                                                      │
 │  └────────┬────────┘                                                      │
 │           │                                                               │
@@ -153,7 +152,6 @@ GPT Home uses a **microservices architecture** with Docker Compose profiles:
 │  │   Routes:       │                                                      │
 │  │   /api/* → app  │                                                      │
 │  │   /logs/*→ app  │                                                      │
-│  │   /settings→app │                                                      │
 │  │   /* → web:80   │  ◀── web-dev has alias "web" in Docker network      │
 │  └────────┬────────┘                                                      │
 │           │                                                               │
@@ -191,7 +189,7 @@ GPT Home uses a **microservices architecture** with Docker Compose profiles:
 |--------------|-------------|---------|
 | `/api/*` | `app:8000` | API endpoints (callback, dark-mode) |
 | `/logs/stream` | `app:8000` | SSE event log streaming |
-| `/logs`, `/settings`, `/chat` | `app:8000` | Backend API endpoints |
+| `/logs`, `/chat` | `app:8000` | Backend API endpoints |
 | `/get-local-ip`, `/gptRestart`, `/spotifyRestart` | `app:8000` | System control endpoints |
 | `/spotify-*`, `/reauthorize-spotify` | `app:8000` | Spotify integration |
 | `/connect-service`, `/disconnect-service` | `app:8000` | Service management |
