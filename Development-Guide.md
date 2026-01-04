@@ -30,23 +30,26 @@ cp .env.example .env
 nano .env
 
 # Start development environment
-COMPOSE_PROFILES=dev docker-compose up
+COMPOSE_PROFILES=dev docker compose up
 
 # Access:
-# - React Dev Server: http://localhost:3000
-# - FastAPI Backend:  http://localhost:8000
-# - API Docs:         http://localhost:8000/docs
+# - Web Interface: http://localhost (nginx routes to web-dev)
+# - FastAPI Backend: http://localhost:8000 (direct access)
+# - API Docs: http://localhost:8000/docs
 ```
 
-Changes to files in `./src/frontend` are automatically hot-reloaded.
+Changes to files in `./src/frontend` are automatically hot-reloaded via volume mount.
 
 ### Production Profile
 
 For testing the production build locally:
 
 ```bash
-docker-compose up -d
-docker-compose logs -f
+# Production is default (or explicitly set)
+docker compose up -d
+# or: COMPOSE_PROFILES=prod docker compose up -d
+
+docker compose logs -f
 ```
 
 ---
@@ -110,25 +113,29 @@ gpt-home/
 
 GPT Home uses [Docker Compose profiles](https://docs.docker.com/compose/profiles/) to separate development and production services:
 
-| Profile | Services | Use Case |
-|---------|----------|----------|
+| Profile | Services Started | Use Case |
+|---------|------------------|----------|
+| `prod` (default) | `db`, `nginx`, `app`, `web`, `spotifyd` | Production deployment |
 | `dev` | `db`, `nginx`, `app`, `web-dev`, `spotifyd` | Local development with React hot reload |
-| `prod` | `db`, `nginx`, `app`, `web`, `spotifyd` | Production deployment |
 
-> **Note:** The `app` service runs both the voice assistant (`app.py`) and FastAPI backend (`backend.py`). The `web` service only serves pre-built React static files. In `dev` mode, `web-dev` provides React hot reload.
+> **Note:** 
+> - The `app` service runs both the voice assistant (`app.py`) and FastAPI backend (`backend.py`) on port 8000.
+> - The `web` service (prod) serves pre-built React static files via nginx on port 80.
+> - The `web-dev` service (dev) runs React dev server on port 80 with a network alias `web` so nginx routing works unchanged.
+> - `nginx` routes API requests to `app:8000` and static requests to `web:80` (which resolves to `web-dev` in dev mode).
 
 ```bash
-# Development (default profile is prod, so override with COMPOSE_PROFILES)
-COMPOSE_PROFILES=dev docker-compose up
+# Development
+COMPOSE_PROFILES=dev docker compose up
 
 # Production (default)
-docker-compose up -d
+docker compose up -d
 
 # Build specific profile
-docker-compose build
+docker compose build
 
 # View logs
-docker-compose logs -f app
+docker compose logs -f app
 ```
 
 ---
