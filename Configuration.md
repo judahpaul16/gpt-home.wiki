@@ -294,7 +294,7 @@ config = AgentConfig.from_settings()
 
 ## Docker Compose Configuration
 
-The `docker-compose.yml` defines service configuration:
+The `docker-compose.yml` defines three services - nginx (reverse proxy), PostgreSQL, and the main app:
 
 ```yaml
 services:
@@ -309,20 +309,38 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gpt_home}"]
 
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./contrib/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - app
+
   app:
     image: judahpaul/gpt-home:latest
     env_file: .env
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@127.0.0.1:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
     volumes:
       - ./src/settings.json:/app/src/settings.json
       - ./.env:/app/.env
     depends_on:
       db:
         condition: service_healthy
-    network_mode: host
+    expose:
+      - "8000"
     privileged: true
 ```
+
+### Nginx Configuration
+
+The nginx reverse proxy is configured in `contrib/nginx.conf` with SSE-optimized settings:
+
+- `proxy_buffering off` - Disables response buffering for real-time streaming
+- `chunked_transfer_encoding off` - Required for SSE
+- `proxy_read_timeout 86400s` - 24-hour timeout for long-lived SSE connections
 
 ### Volume Mounts
 
@@ -330,6 +348,7 @@ services:
 |-----------|----------------|---------|
 | `./src/settings.json` | `/app/src/settings.json` | Runtime settings |
 | `./.env` | `/app/.env` | Environment variables |
+| `./contrib/nginx.conf` | `/etc/nginx/nginx.conf` | Nginx configuration |
 | `/etc/asound.conf` | `/etc/asound.conf` | ALSA config |
 | `/dev/snd` | `/dev/snd` | Audio devices |
 

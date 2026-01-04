@@ -98,37 +98,48 @@ GPT Home follows a modular, layered architecture designed for extensibility and 
 
 ## Docker Services Architecture
 
-GPT Home runs as two Docker services orchestrated via `docker-compose.yml`:
+GPT Home runs as three Docker services orchestrated via `docker-compose.yml`:
 
 ```
-┌───────────────────────────────────────────────────────────────┐
-│                    Docker Compose Network                     │
-│                     (network_mode: host)                      │
-├───────────────────────────────────────────────────────────────┤
-│                                                               │
-│  ┌──────────────────────┐    ┌──────────────────────────────┐ │
-│  │   db (PostgreSQL)    │    │   app (GPT Home)             │ │
-│  │                      │    │                              │ │
-│  │   Image:             │    │   Image:                     │ │
-│  │   pgvector/pgvector  │◀───│   judahpaul/gpt-home:latest │ │
-│  │   :0.8.1-pg18        │    │                              │ │
-│  │                      │    │   Volumes:                   │ │
-│  │   Port: 5432         │    │   - settings.json            │ │
-│  │                      │    │   - .env files               │ │
-│  │   Volume:            │    │   - /dev/snd (audio)         │ │
-│  │   app-postgres-data  │    │   - /dev/shm                 │ │
-│  │                      │    │                              │ │
-│  │   Healthcheck:       │    │   Privileged: true           │ │
-│  │   pg_isready         │    │   depends_on: db (healthy)   │ │
-│  └──────────────────────┘    └──────────────────────────────┘ │
-│                                                               │
-└───────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────┐
+│                        Docker Compose Network                             │
+├───────────────────────────────────────────────────────────────────────────┤
+│                                                                           │
+│  ┌─────────────────┐                                                      │
+│  │   nginx         │  ◀──── Port 80 (external)                            │
+│  │   (Reverse      │                                                      │
+│  │    Proxy)       │  SSE: proxy_buffering off                            │
+│  │                 │       chunked_transfer_encoding off                  │
+│  │   Image:        │       proxy_read_timeout 86400s                      │
+│  │   nginx:alpine  │                                                      │
+│  └────────┬────────┘                                                      │
+│           │                                                               │
+│           ▼                                                               │
+│  ┌─────────────────┐    ┌──────────────────────────────────────────────┐  │
+│  │   db            │    │   app (GPT Home)                             │  │
+│  │   (PostgreSQL)  │    │                                              │  │
+│  │                 │    │   Image: judahpaul/gpt-home:latest           │  │
+│  │   Image:        │◀───│                                              │  │
+│  │   pgvector/     │    │   Exposes: 8000 (internal only)              │  │
+│  │   pgvector      │    │                                              │  │
+│  │                 │    │   Volumes:                                   │  │
+│  │   Volume:       │    │   - settings.json                            │  │
+│  │   app-postgres- │    │   - .env files                               │  │
+│  │   data          │    │   - /dev/snd (audio)                         │  │
+│  │                 │    │   - /dev/shm                                 │  │
+│  │                 │    │                                              │  │
+│  │   Healthcheck:  │    │   Privileged: true                           │  │
+│  │   pg_isready    │    │   depends_on: db (healthy)                   │  │
+│  └─────────────────┘    └──────────────────────────────────────────────┘  │
+│                                                                           │
+└───────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### Service Details
 
 | Service | Image | Purpose | Dependencies |
 |---------|-------|---------|--------------|
+| `nginx` | `nginx:alpine` | Reverse proxy, SSE handling | `app` |
 | `db` | `pgvector/pgvector:0.8.1-pg18-trixie` | PostgreSQL with vector extension | None |
 | `app` | `judahpaul/gpt-home:latest` | Main application | `db` (healthy) |
 
