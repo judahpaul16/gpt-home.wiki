@@ -505,13 +505,41 @@ FROM store LIMIT 5;
 
 ### Clear Memories
 
+**Via Web Interface (Recommended):**
+
+Navigate to Settings → Quick Actions → **Clear Memory** button. This will:
+- Clear all conversation history (checkpoints)
+- Clear all stored memories (semantic & episodic)
+- Require confirmation before proceeding
+
+**Via API:**
+
+```bash
+curl -X POST http://gpt-home.local/clearMemory
+```
+
+Response:
+```json
+{
+  "success": true,
+  "message": "Memory cleared successfully"
+}
+```
+
+**Via SQL (Manual):**
+
 ```sql
 -- Delete all memories for a user
 DELETE FROM store WHERE prefix LIKE 'memories,user_id%';
 
--- Clear all memories (careful!)
-TRUNCATE store;
+-- Clear all memories and conversation history
+TRUNCATE TABLE checkpoints CASCADE;
+TRUNCATE TABLE checkpoint_blobs CASCADE;
+TRUNCATE TABLE checkpoint_writes CASCADE;
+TRUNCATE TABLE store CASCADE;
 ```
+
+> ⚠️ **Warning:** Clearing memory is irreversible. The assistant will lose all learned preferences and conversation history.
 
 ---
 

@@ -195,6 +195,47 @@ Clear all event logs.
 
 ---
 
+## Memory Management
+
+### POST /clearMemory
+
+Clear all conversation history and stored memories. This is irreversible.
+
+```json
+// Response (success)
+{
+  "success": true,
+  "message": "Memory cleared successfully"
+}
+
+// Response (error)
+{
+  "success": false,
+  "message": "Error description"
+}
+```
+
+**What gets cleared:**
+- `checkpoints` - Conversation state history
+- `checkpoint_blobs` - Checkpoint binary data
+- `checkpoint_writes` - Checkpoint write records
+- `store` - All semantic and episodic memories
+
+### GET /speechCapabilities
+
+Get current TTS/STT capabilities based on API key provider.
+
+```json
+// Response
+{
+  "provider": "openai",      // Detected provider or null
+  "tts_available": true,     // LiteLLM TTS support
+  "stt_available": true      // LiteLLM STT support
+}
+```
+
+---
+
 ## Integration Management
 
 ### POST /connect-service

@@ -131,12 +131,53 @@ Located at `src/settings.json`, this file contains runtime configuration editabl
 | Setting | Type | Default | Description |
 |---------|------|---------|-------------|
 | `model` | string | `gpt-4o-mini` | LLM model identifier |
+| `embedding_model` | string | `openai:text-embedding-3-small` | Embedding model (format: `provider:model`) |
 | `temperature` | float | `0.7` | Response creativity (0-2) |
 | `max_tokens` | int | `1024` | Maximum response length |
 | `keyword` | string | `hey gpt` | Wake word to trigger assistant |
 | `sayHeard` | string | `"true"` | Speak "Heard: ..." confirmation |
+| `speechEngine` | string | `"pyttsx3"` | Speech engine: `pyttsx3`, `gtts`, or `litellm` |
 | `custom_instructions` | string | `""` | Additional system prompt text |
 | `dark_mode` | string | `"false"` | Web interface dark mode |
+
+---
+
+## Speech Engine Configuration
+
+GPT Home supports three speech engines for text-to-speech (TTS) and speech-to-text (STT):
+
+### Available Engines
+
+| Engine | TTS | STT | Requirements | Notes |
+|--------|-----|-----|--------------|-------|
+| `pyttsx3` | ✓ Offline | ✗ (uses Google) | None | Default, works offline |
+| `gtts` | ✓ Online | ✗ (uses Google) | Internet | Google TTS, better quality |
+| `litellm` | ✓ API-based | ✓ API-based | Compatible API key | Best quality, uses your LLM provider |
+
+### LiteLLM Speech Provider Support
+
+When `speechEngine` is set to `litellm`, the system automatically detects your provider from the API key:
+
+| Provider | TTS Model | STT Model | Auto-detected Key Pattern |
+|----------|-----------|-----------|---------------------------|
+| OpenAI | `openai/tts-1` | `openai/whisper-1` | `sk-...` |
+| Google/Gemini | `gemini/gemini-2.5-flash-preview-tts` | `gemini/gemini-1.5-flash` | `AIza...` |
+| Groq | ✗ Not available | `groq/whisper-large-v3` | `gsk_...` |
+| Anthropic | ✗ Not available | ✗ Not available | `sk-ant-...` |
+
+**Fallback Behavior:**
+- If LiteLLM TTS fails or isn't available → falls back to `pyttsx3`
+- If LiteLLM STT fails or isn't available → falls back to Google Speech Recognition
+
+### Configuration Example
+
+```json
+{
+  "speechEngine": "litellm"
+}
+```
+
+Or via the web interface at Settings → General → Speech Engine.
 
 ---
 

@@ -156,9 +156,9 @@ GPT Home runs as two Docker services orchestrated via `docker-compose.yml`:
           ┌─────────────┐  ┌─────────────┐  ┌─────────────────┐
           │   listen()  │  │   speak()   │  │  action_router  │
           │             │  │             │  │                 │
-          │ Microphone  │  │ gTTS/pyttsx │  │  LangGraph      │
-          │ → Google    │  │ → Speaker   │  │  Agent          │
-          │ Speech API  │  │             │  │                 │
+          │ Microphone  │  │ LiteLLM/    │  │  LangGraph      │
+          │ → LiteLLM/  │  │ gTTS/pyttsx │  │  Agent          │
+          │ Google STT  │  │ → Speaker   │  │                 │
           └─────────────┘  └─────────────┘  └────────┬────────┘
                                                      │
                               ┌───────────────────────┤
@@ -313,7 +313,7 @@ class BaseAgent(ABC):
    - Stores semantic/episodic memories in PostgreSQL
 
 5. **Output** (`common.py`)
-   - `speak()` converts response to speech (gTTS)
+   - `speak()` converts response to speech (LiteLLM TTS, gTTS, or pyttsx3)
    - `updateLCD()` displays on OLED screen
 
 ---
