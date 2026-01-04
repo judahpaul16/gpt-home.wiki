@@ -64,7 +64,59 @@ This page covers the hardware requirements, wiring, and configuration for runnin
 
 ---
 
-## OLED Display Setup
+## Display Setup
+
+GPT Home supports multiple display types with automatic detection:
+
+| Display Type | Interface | Resolution | Notes |
+|--------------|-----------|------------|-------|
+| TFT LCD (ILI9341) | SPI | 320x240 | Full color, recommended |
+| TFT LCD (ST7789) | SPI | 240x240 | Full color, square |
+| OLED SSD1306 | I2C | 128x32 | Monochrome, low power |
+| OLED SSD1306 | I2C | 128x64 | Monochrome, taller |
+
+The display module (`src/display/`) handles detection, initialization, and rendering with multiple display modes:
+- **Smart** - Context-aware display based on current activity
+- **Clock** - Digital clock display
+- **Weather** - Current weather conditions
+- **Gallery** - Rotating image slideshow
+- **Waveform** - Audio visualization
+- **Off** - Display disabled
+
+---
+
+## TFT LCD Display Setup (Recommended)
+
+### Wiring Diagram (SPI)
+
+```
+┌──────────────────┐         ┌────────────────┐
+│   ILI9341 TFT    │         │  Raspberry Pi  │
+│   320x240 SPI    │         │                │
+├──────────────────┤         ├────────────────┤
+│      VCC  ───────┼─────────┤  Pin 1 (3.3V)  │
+│      GND  ───────┼─────────┤  Pin 6 (GND)   │
+│      CS   ───────┼─────────┤  Pin 24 (CE0)  │
+│      RST  ───────┼─────────┤  Pin 22 (GPIO25)│
+│      DC   ───────┼─────────┤  Pin 18 (GPIO24)│
+│      MOSI ───────┼─────────┤  Pin 19 (MOSI) │
+│      SCK  ───────┼─────────┤  Pin 23 (SCLK) │
+│      LED  ───────┼─────────┤  Pin 1 (3.3V)  │
+│      MISO ───────┼─────────┤  Pin 21 (MISO) │ (optional)
+└──────────────────┘         └────────────────┘
+```
+
+### Enabling SPI
+
+```bash
+sudo raspi-config
+# Navigate to: Interface Options → SPI → Enable
+sudo reboot
+```
+
+---
+
+## OLED Display Setup (I2C)
 
 ### Wiring Diagram
 
@@ -122,35 +174,28 @@ Expected output:
 70: -- -- -- -- -- -- -- --
 ```
 
-### Display Initialization Code
+### Display Manager
 
-The display is initialized in `src/common.py`:
+Displays are managed by the `DisplayManager` singleton in `src/display/manager.py`:
 
 ```python
-def initLCD():
-    try:
-        # Create the I2C interface
-        i2c = busio.I2C(SCL, SDA)
-        
-        # Create the SSD1306 OLED class (128x32)
-        display = adafruit_ssd1306.SSD1306_I2C(128, 32, i2c)
-        
-        # Rotate 180 degrees if mounted upside down
-        display.rotation = 2
-        
-        # Clear and show IP address
-        display.fill(0)
-        ip_address = subprocess.check_output(
-            ["hostname", "-I"]
-        ).decode("utf-8").split(" ")[0]
-        display.text(f"{ip_address}", 0, 0, 1)
-        display.show()
-        
-        return display
-    except Exception as e:
-        logger.debug(f"Failed to initialize display: {e}")
-        return None
+from src.display.manager import DisplayManager
+from src.display.base import DisplayMode
+
+# Get the display manager instance
+manager = DisplayManager.get_instance()
+
+# Initialize (auto-detects connected displays)
+await manager.initialize()
+
+# Set display mode
+await manager.set_mode(DisplayMode.SMART)
+
+# Show a message
+await manager.show_user_message("Hello!", duration=3)
 ```
+
+The display system automatically detects connected displays at startup and selects the appropriate driver.
 
 ---
 

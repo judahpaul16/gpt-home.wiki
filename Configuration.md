@@ -116,13 +116,18 @@ Located at `src/settings.json`, this file contains runtime configuration editabl
 
 ```json
 {
+  "keyword": "computer",
   "model": "gpt-4o-mini",
-  "temperature": 0.7,
+  "embedding_model": "openai:text-embedding-3-small",
   "max_tokens": 1024,
-  "keyword": "hey gpt",
-  "sayHeard": "true",
+  "temperature": 0.7,
   "custom_instructions": "",
-  "dark_mode": "false"
+  "speechEngine": "litellm",
+  "dark_mode": "true",
+  "sayHeard": "false",
+  "display_mode": "smart",
+  "gallery_interval": 10,
+  "weather_update_interval": 300
 }
 ```
 
@@ -134,11 +139,14 @@ Located at `src/settings.json`, this file contains runtime configuration editabl
 | `embedding_model` | string | `openai:text-embedding-3-small` | Embedding model (format: `provider:model`) |
 | `temperature` | float | `0.7` | Response creativity (0-2) |
 | `max_tokens` | int | `1024` | Maximum response length |
-| `keyword` | string | `hey gpt` | Wake word to trigger assistant |
-| `sayHeard` | string | `"true"` | Speak "Heard: ..." confirmation |
-| `speechEngine` | string | `"pyttsx3"` | Speech engine: `pyttsx3`, `gtts`, or `litellm` |
+| `keyword` | string | `computer` | Wake word to trigger assistant |
+| `sayHeard` | string | `"false"` | Speak "Heard: ..." confirmation |
+| `speechEngine` | string | `"litellm"` | Speech engine: `pyttsx3`, `gtts`, or `litellm` |
 | `custom_instructions` | string | `""` | Additional system prompt text |
-| `dark_mode` | string | `"false"` | Web interface dark mode |
+| `dark_mode` | string | `"true"` | Web interface dark mode |
+| `display_mode` | string | `"smart"` | Display mode: `smart`, `clock`, `weather`, `gallery`, `waveform`, or `off` |
+| `gallery_interval` | int | `10` | Gallery image rotation interval in seconds |
+| `weather_update_interval` | int | `300` | Weather data update interval in seconds |
 
 ---
 

@@ -548,6 +548,104 @@ Get current weather for a location.
 
 ---
 
+## Display Endpoints
+
+GPT Home supports TFT LCD and OLED displays with multiple display modes.
+
+### GET /api/display/status
+
+Get current display status and capabilities.
+
+```json
+// Response
+{
+  "available": true,
+  "displays": [
+    {
+      "type": "tft_lcd",
+      "width": 320,
+      "height": 240,
+      "interface": "spi"
+    }
+  ],
+  "active": true,
+  "current_mode": "smart"
+}
+```
+
+### POST /api/display/mode
+
+Set the display mode.
+
+```json
+// Request
+{
+  "mode": "smart"  // smart, clock, weather, gallery, waveform, or off
+}
+
+// Response
+{
+  "success": true,
+  "mode": "smart"
+}
+```
+
+**Available Modes:**
+
+| Mode | Description |
+|------|-------------|
+| `smart` | Context-aware display (shows relevant info based on activity) |
+| `clock` | Digital clock display |
+| `weather` | Current weather conditions |
+| `gallery` | Rotating image slideshow |
+| `waveform` | Audio waveform visualization |
+| `off` | Display off (blank screen) |
+
+### POST /api/display/test
+
+Display a test message on the screen.
+
+```json
+// Response
+{
+  "success": true,
+  "message": "Test message displayed"
+}
+```
+
+### POST /api/display/gallery/upload
+
+Upload an image to the gallery. Accepts multipart form data.
+
+```
+Content-Type: multipart/form-data
+Field: file (image file)
+```
+
+```json
+// Response
+{
+  "success": true,
+  "name": "image.jpg",
+  "path": "/path/to/gallery/image.jpg",
+  "size": 102400
+}
+```
+
+### DELETE /api/display/gallery/{filename}
+
+Delete an image from the gallery.
+
+```json
+// Response
+{
+  "success": true,
+  "message": "Image deleted"
+}
+```
+
+---
+
 ## System Control Endpoints
 
 ### POST /get-local-ip

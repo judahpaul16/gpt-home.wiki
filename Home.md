@@ -63,6 +63,11 @@ gpt-home/
 │   │   ├── core.py         # GPTHomeAgent class
 │   │   ├── config.py       # AgentConfig with builder pattern
 │   │   └── state.py        # Agent state schema
+│   ├── display/            # Display management (TFT/OLED)
+│   │   ├── base.py         # BaseDisplay class and DisplayMode enum
+│   │   ├── detection.py    # Auto-detect connected displays
+│   │   ├── factory.py      # Display factory pattern
+│   │   └── manager.py      # DisplayManager singleton
 │   ├── memory/             # Memory management
 │   │   ├── manager.py      # MemoryManager facade
 │   │   └── store.py        # Memory store factory

@@ -11,12 +11,12 @@ GPT Home follows a modular, layered architecture designed for extensibility and 
 │                              PRESENTATION LAYER                             │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │  ┌─────────────────┐  ┌─────────────────┐  ┌─────────────────────────────┐  │
-│  │  Voice I/O      │  │  Web Interface  │  │  OLED Display               │  │
-│  │  ┌───────────┐  │  │  (React SPA)    │  │  (SSD1306 128x32)           │  │
+│  │  Voice I/O      │  │  Web Interface  │  │  Display Manager            │  │
+│  │  ┌───────────┐  │  │  (React SPA)    │  │  (TFT LCD / OLED)           │  │
 │  │  │ Mic (STT) │  │  │                 │  │                             │  │
-│  │  │ Speaker   │  │  │  Settings       │  │  - IP Address               │  │
-│  │  │ (TTS/gTTS)│  │  │  Event Logs     │  │  - CPU Temp                 │  │
-│  │  └───────────┘  │  │  Integrations   │  │  - Status Messages          │  │
+│  │  │ Speaker   │  │  │  Settings       │  │  Modes: Smart, Clock,       │  │
+│  │  │ (TTS/gTTS)│  │  │  Event Logs     │  │  Weather, Gallery, Waveform │  │
+│  │  └───────────┘  │  │  Integrations   │  │  Auto-detect + Factory      │  │
 │  └─────────────────┘  └─────────────────┘  └─────────────────────────────┘  │
 └─────────────────────────────────────────────────────────────────────────────┘
                                     │
