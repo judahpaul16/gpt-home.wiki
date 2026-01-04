@@ -131,6 +131,8 @@ Located at `src/settings.json`, this file contains runtime configuration editabl
 }
 ```
 
+> **Note:** The `display_mode` and `gallery_interval` settings only apply to **full graphical displays** (TFT LCD, HDMI). I2C OLED displays are text-only and do not support display modes. See [Hardware Setup](Hardware-Setup#display-setup) for details.
+
 ### Settings Reference
 
 | Setting | Type | Default | Description |
@@ -144,8 +146,8 @@ Located at `src/settings.json`, this file contains runtime configuration editabl
 | `speechEngine` | string | `"litellm"` | Speech engine: `pyttsx3`, `gtts`, or `litellm` |
 | `custom_instructions` | string | `""` | Additional system prompt text |
 | `dark_mode` | string | `"true"` | Web interface dark mode |
-| `display_mode` | string | `"smart"` | Display mode: `smart`, `clock`, `weather`, `gallery`, `waveform`, or `off` |
-| `gallery_interval` | int | `10` | Gallery image rotation interval in seconds |
+| `display_mode` | string | `"smart"` | Display mode: `smart`, `clock`, `weather`, `gallery`, `waveform`, or `off` (full displays only) |
+| `gallery_interval` | int | `10` | Gallery image rotation interval in seconds (full displays only) |
 | `weather_update_interval` | int | `300` | Weather data update interval in seconds |
 
 ---

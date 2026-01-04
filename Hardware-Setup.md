@@ -66,22 +66,40 @@ This page covers the hardware requirements, wiring, and configuration for runnin
 
 ## Display Setup
 
-GPT Home supports multiple display types with automatic detection:
+GPT Home supports two categories of displays:
+
+### Full Graphical Displays
+
+Full displays support all display modes and animations:
 
 | Display Type | Interface | Resolution | Notes |
 |--------------|-----------|------------|-------|
 | TFT LCD (ILI9341) | SPI | 320x240 | Full color, recommended |
 | TFT LCD (ST7789) | SPI | 240x240 | Full color, square |
-| OLED SSD1306 | I2C | 128x32 | Monochrome, low power |
-| OLED SSD1306 | I2C | 128x64 | Monochrome, taller |
+| HDMI Display | Framebuffer | Various | Full color, any resolution |
 
-The display module (`src/display/`) handles detection, initialization, and rendering with multiple display modes:
-- **Smart** - Context-aware display based on current activity
-- **Clock** - Digital clock display
-- **Weather** - Current weather conditions
+**Available Display Modes** (full displays only):
+- **Smart** - Context-aware display based on current activity (tool animations, responses)
+- **Clock** - Digital clock display with date
+- **Weather** - Current weather conditions with animations
 - **Gallery** - Rotating image slideshow
 - **Waveform** - Audio visualization
 - **Off** - Display disabled
+
+### Simple Text Displays (I2C OLED)
+
+| Display Type | Interface | Resolution | Notes |
+|--------------|-----------|------------|-------|
+| OLED SSD1306 | I2C | 128x32 | Monochrome, text only |
+| OLED SSD1306 | I2C | 128x64 | Monochrome, text only |
+
+**⚠️ Important:** I2C OLED displays are **text-only** displays. They do NOT support display modes (Smart, Clock, Weather, Gallery, etc.). Instead, they serve as a simple output device for:
+
+- Showing the assistant's text responses
+- Displaying status messages (Listening, Thinking, etc.)
+- Showing IP address and system info
+
+This separation exists because the small monochrome OLED screens are not suitable for complex graphics and animations. If you want the full display experience with modes and animations, use a TFT LCD or HDMI display.
 
 ---
 
@@ -116,7 +134,11 @@ sudo reboot
 
 ---
 
-## OLED Display Setup (I2C)
+## OLED Display Setup (I2C) - Text Output Only
+
+The I2C OLED is an **optional** peripheral for displaying text responses. It's a simple, low-power way to see what the assistant is saying without looking at the web interface.
+
+> **Note:** The OLED does not support display modes (Smart, Clock, Weather, Gallery). Those features require a full graphical display like TFT LCD or HDMI.
 
 ### Wiring Diagram
 
@@ -176,7 +198,7 @@ Expected output:
 
 ### Display Manager
 
-Displays are managed by the `DisplayManager` singleton in `src/display/manager.py`:
+The `DisplayManager` in `src/display/manager.py` handles **full graphical displays only** (TFT LCD, HDMI). It does NOT manage I2C OLED displays.
 
 ```python
 from src.display.manager import DisplayManager
@@ -185,17 +207,26 @@ from src.display.base import DisplayMode
 # Get the display manager instance
 manager = DisplayManager.get_instance()
 
-# Initialize (auto-detects connected displays)
+# Initialize (auto-detects full displays, ignores I2C OLED)
 await manager.initialize()
 
-# Set display mode
-await manager.set_mode(DisplayMode.SMART)
+# Check if a full display is available
+if manager.supports_modes:
+    # Set display mode (only works with full displays)
+    await manager.set_mode(DisplayMode.SMART)
 
-# Show a message
-await manager.show_user_message("Hello!", duration=3)
+    # Show a message with animation
+    await manager.show_user_message("Hello!", duration=3)
 ```
 
-The display system automatically detects connected displays at startup and selects the appropriate driver.
+**Display Architecture:**
+
+| Component | Manages | Features |
+|-----------|---------|----------|
+| `DisplayManager` | TFT LCD, HDMI | Display modes, animations, tool visualizations |
+| Legacy OLED (`common.py`) | I2C OLED | Simple text output for responses |
+
+The I2C OLED is handled by the legacy display system in `common.py` via `initLCD()` and `updateLCD()`. This keeps the OLED as a lightweight text display rather than trying to render complex graphics on a tiny screen.
 
 ---
 
@@ -435,7 +466,52 @@ Blinka supports:
 
 ## Troubleshooting
 
-### Display Not Working
+### HDMI Display Not Detected
+
+**Raspberry Pi requires HDMI to be connected at boot time by default.** To enable HDMI hotplug support:
+
+1. **Enable HDMI hotplug** in `/boot/config.txt`:
+```bash
+sudo nano /boot/config.txt
+
+# Add these lines:
+hdmi_force_hotplug=1
+hdmi_drive=2
+```
+
+2. **Reboot** after making changes:
+```bash
+sudo reboot
+```
+
+3. **Check if framebuffer exists**:
+```bash
+ls -la /dev/fb*
+# Should show /dev/fb0 if HDMI is detected
+```
+
+4. **Check DRM status**:
+```bash
+cat /sys/class/drm/card*/status
+# Should show "connected" for active displays
+```
+
+5. **Use the Refresh button** in Settings → Display to re-detect displays without restarting the service.
+
+6. **For Docker containers**, ensure proper device access. The `privileged: true` setting in docker-compose.yml grants access to all devices including `/dev/fb*`.
+
+### Display Hotswap
+
+GPT Home supports display hotswapping - you can connect/disconnect displays without restarting:
+
+1. Connect or disconnect the display physically
+2. Go to Settings → Display in the web interface
+3. Click the **Refresh** button (🔄) to re-detect displays
+4. The display manager will reinitialize with the newly detected display
+
+> **Note:** For HDMI hotplug to work on Raspberry Pi, you must have `hdmi_force_hotplug=1` in your `/boot/config.txt`.
+
+### I2C OLED Not Working
 
 1. Check I2C is enabled:
 ```bash
