@@ -342,7 +342,7 @@ async def create_memory_store(
 
 ```bash
 # .env
-EMBEDDING_MODEL=text-embedding-3-small
+EMBEDDING_MODEL=openai:text-embedding-3-small
 EMBEDDING_DIMS=1536
 ```
 
@@ -520,7 +520,7 @@ TRUNCATE store;
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `DATABASE_URL` | - | PostgreSQL connection string |
-| `EMBEDDING_MODEL` | `text-embedding-3-small` | Model for embeddings |
+| `EMBEDDING_MODEL` | `openai:text-embedding-3-small` | Model for embeddings (format: `provider:model`) |
 | `EMBEDDING_DIMS` | `1536` | Embedding vector dimensions |
 
 ---

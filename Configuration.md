@@ -49,7 +49,7 @@ The `.env` file in the project root contains sensitive configuration:
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `EMBEDDING_MODEL` | No | `text-embedding-3-small` | Model for vector embeddings |
+| `EMBEDDING_MODEL` | No | `openai:text-embedding-3-small` | Model for vector embeddings (format: `provider:model`) |
 | `EMBEDDING_DIMS` | No | `1536` | Embedding vector dimensions |
 
 ### Integration API Keys
@@ -226,7 +226,7 @@ class AgentConfig:
     temperature: float = 0.7              # Response randomness
     max_tokens: int = 1024                # Max response length
     custom_instructions: str = ""         # Additional prompt text
-    embedding_model: str = "text-embedding-3-small"
+    embedding_model: str = "openai:text-embedding-3-small"  # Format: provider:model
     embedding_dims: int = 1536
     database_url: Optional[str] = None
 ```
@@ -415,7 +415,7 @@ POSTGRES_USER=gpt_home
 POSTGRES_PASSWORD=secure-password-here
 
 # Embeddings
-EMBEDDING_MODEL=text-embedding-3-small
+EMBEDDING_MODEL=openai:text-embedding-3-small
 EMBEDDING_DIMS=1536
 
 # Spotify

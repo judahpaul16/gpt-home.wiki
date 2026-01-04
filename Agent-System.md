@@ -80,7 +80,7 @@ class AgentConfig:
     temperature: float = 0.7              # Response creativity
     max_tokens: int = 1024                # Max response length
     custom_instructions: str = ""         # User-defined behavior
-    embedding_model: str = "text-embedding-3-small"  # For memory
+    embedding_model: str = "openai:text-embedding-3-small"  # Format: provider:model
     embedding_dims: int = 1536            # Vector dimensions
     database_url: Optional[str] = None    # PostgreSQL connection
 ```
