@@ -157,7 +157,7 @@ GPT Home runs as three Docker services orchestrated via `docker-compose.yml`:
 │       3. Check for keyword ("hey gpt")                                   │
 │       4. Extract actual query                                            │
 │       5. action_router(query) → response                                 │
-│       6. speak(response) + updateLCD(response)                           │
+│       6. speak_with_display(response) → synchronized output              │
 │                                                                          │
 └────────────────────────────────────┬─────────────────────────────────────┘
                                      │
@@ -324,8 +324,11 @@ class BaseAgent(ABC):
    - Stores semantic/episodic memories in PostgreSQL
 
 5. **Output** (`common.py`)
-   - `speak()` converts response to speech (LiteLLM TTS, gTTS, or pyttsx3)
-   - `updateLCD()` displays on OLED screen
+   - `speak_with_display()` handles synchronized speech + OLED output
+   - Words appear on OLED as they are spoken (word-by-word sync)
+   - Supports all TTS engines: LiteLLM, gTTS, pyttsx3
+   - pyttsx3 uses native word callbacks for exact sync
+   - LiteLLM/gTTS use audio duration-based timing via mutagen
 
 ---
 
