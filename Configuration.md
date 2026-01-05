@@ -58,9 +58,8 @@ The `.env` file in the project root contains sensitive configuration:
 |----------|----------|-------------|
 | `SPOTIFY_CLIENT_ID` | For Spotify | Spotify app client ID |
 | `SPOTIFY_CLIENT_SECRET` | For Spotify | Spotify app client secret |
-| `SPOTIFY_REDIRECT_URI` | For Spotify | OAuth redirect URI |
-| `SPOTIFY_USERNAME` | For Spotifyd | Spotify account username |
-| `SPOTIFY_PASSWORD` | For Spotifyd | Spotify account password |
+| `SPOTIFY_USERNAME` | Optional | Spotify account username (for Spotify Connect) |
+| `SPOTIFY_PASSWORD` | Optional | Spotify account password (for Spotify Connect) |
 | `OPEN_WEATHER_API_KEY` | Optional | OpenWeatherMap API key |
 | `DEFAULT_LOCATION` | Optional | Fallback location for weather |
 | `PHILIPS_HUE_BRIDGE_IP` | For Hue | Philips Hue bridge IP address |
@@ -396,13 +395,12 @@ The nginx reverse proxy (`contrib/nginx.conf`) includes SSE-optimized settings:
 ### Spotify Setup
 
 1. Create app at [Spotify Developer Dashboard](https://developer.spotify.com/dashboard)
-2. Add redirect URI: `http://gpt-home.local/api/callback`
-3. Configure via web interface or `.env`:
+2. Configure via web interface or `.env`:
 
 ```bash
 SPOTIFY_CLIENT_ID=your-client-id
 SPOTIFY_CLIENT_SECRET=your-client-secret
-SPOTIFY_REDIRECT_URI=http://gpt-home.local/api/callback
+# Optional: for Spotify Connect device visibility
 SPOTIFY_USERNAME=your-spotify-username
 SPOTIFY_PASSWORD=your-spotify-password
 ```

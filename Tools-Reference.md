@@ -132,7 +132,7 @@ The tool interprets WMO weather codes for Open-Meteo:
 **File:** `src/tools/spotify.py`
 
 ### Description
-Controls Spotify playback through the Spotifyd daemon running on the Raspberry Pi. Uses the Spotipy library for API interactions.
+Controls Spotify playback through the Spotifyd daemon running on the Raspberry Pi. Uses Client Credentials flow for search and D-Bus MPRIS for playback control.
 
 ### Architecture
 
@@ -143,16 +143,18 @@ Controls Spotify playback through the Spotifyd daemon running on the Raspberry P
 │                                                             │
 │  ┌────────────┐    ┌────────────────┐    ┌──────────────┐   │
 │  │ spotify_   │──▶│ FastAPI        │───▶│  Spotipy     │   │
-│  │ tool       │    │ /spotify-*     │    │  Client      │   │
-│  └────────────┘    └────────────────┘    └──────┬───────┘   │
-│                                                  │          │
-│                                                  ▼          │
+│  │ tool       │    │ /spotify-*     │    │  (Client     │   │
+│  └────────────┘    └───────┬────────┘    │ Credentials) │   │
+│                            │             └──────┬───────┘   │
+│                            │                    │           │
+│                            ▼                    ▼           │
 │                    ┌────────────────┐    ┌──────────────┐   │
-│                    │   Spotifyd     │◀──│ Spotify API   │   │
-│                    │   (daemon)     │    │              │   │
-│                    │                │    │ Web API for  │   │
-│                    │ Plays audio    │    │ search/queue │   │
-│                    │ via ALSA       │    └──────────────┘   │
+│                    │   Spotifyd     │    │ Spotify API  │   │
+│                    │   (daemon)     │    │ (search)     │   │
+│                    │                │    └──────────────┘   │
+│                    │ D-Bus MPRIS    │                       │
+│                    │ (play/pause/   │                       │
+│                    │  next/prev)    │                       │
 │                    └────────────────┘                       │
 │                                                             │
 └─────────────────────────────────────────────────────────────┘
@@ -193,16 +195,14 @@ async def spotify_tool(command: str) -> str:
 |---------------------|----------|-------------|
 | `SPOTIFY_CLIENT_ID` | Yes | Spotify app client ID |
 | `SPOTIFY_CLIENT_SECRET` | Yes | Spotify app client secret |
-| `SPOTIFY_REDIRECT_URI` | Yes | OAuth redirect URI |
 | `SPOTIFY_USERNAME` | No | Spotify username for Spotifyd |
 | `SPOTIFY_PASSWORD` | No | Spotify password for Spotifyd |
 
 ### Setup Steps
 
 1. Create app at [Spotify Developer Dashboard](https://developer.spotify.com/dashboard)
-2. Add redirect URI: `http://gpt-home.local/api/callback`
-3. Set environment variables
-4. Authorize via web interface at `/settings`
+2. Set environment variables or configure via web interface at `/settings`
+3. Optional: Add Spotify username/password for Spotify Connect device visibility
 
 ---
 

@@ -257,8 +257,7 @@ Connect a third-party service by providing credentials.
 
 // Response
 {
-  "success": true,
-  "redirect_url": "https://accounts.spotify.com/authorize?..."
+  "success": true
 }
 ```
 
@@ -349,32 +348,6 @@ Check connection status of all services.
 
 ## Spotify Endpoints
 
-### GET /api/callback
-
-OAuth callback for Spotify authorization (redirects to home after success).
-
-### POST /spotify-token-exists
-
-Check if Spotify token is stored.
-
-```json
-// Response
-{
-  "token_exists": true
-}
-```
-
-### POST /reauthorize-spotify
-
-Get new authorization URL for Spotify.
-
-```json
-// Response
-{
-  "redirect_url": "https://accounts.spotify.com/authorize?..."
-}
-```
-
 ### POST /spotify-control
 
 Control Spotify playback.
@@ -397,154 +370,34 @@ Control Spotify playback.
 
 // Response
 {
-  "message": "Paused music.",
-  "data": { /* current playback info */ }
+  "message": "Paused playback."
 }
 ```
 
-### POST /spotify-queue
+### GET /api/spotify/playback
 
-Get current playback queue.
+Get current Spotify playback state.
 
 ```json
-// Response
+// Response (playing)
 {
-  "queue": [
-    {"name": "Song 1", "artist": "Artist 1"},
-    {"name": "Song 2", "artist": "Artist 2"}
-  ]
+  "is_playing": true,
+  "track": "Song Name",
+  "artist": "Artist Name",
+  "album": "Album Name",
+  "album_art_url": "https://...",
+  "progress_ms": 30000,
+  "duration_ms": 180000,
+  "progress_pct": 0.16
+}
+
+// Response (not playing)
+{
+  "is_playing": false
 }
 ```
 
----
-
-## Philips Hue Endpoints
-
-### POST /hue-lights
-
-Get list of all lights.
-
-```json
-// Response
-{
-  "lights": {
-    "1": {"name": "Living Room", "on": true, "bri": 254},
-    "2": {"name": "Bedroom", "on": false, "bri": 100}
-  }
-}
-```
-
-### POST /hue-control
-
-Control Hue lights.
-
-```json
-// Request - Turn on
-{
-  "action": "on",
-  "group": 0  // 0 = all lights
-}
-
-// Request - Set color
-{
-  "action": "color",
-  "color": "blue",
-  "group": 0
-}
-
-// Request - Set brightness
-{
-  "action": "brightness",
-  "value": 75,  // 0-100
-  "group": 0
-}
-
-// Response
-{
-  "success": true
-}
-```
-
----
-
-## Calendar Endpoints
-
-### POST /calendar-events
-
-Get upcoming calendar events.
-
-```json
-// Request
-{
-  "days": 30  // optional, default 30
-}
-
-// Response
-{
-  "events": [
-    {
-      "summary": "Meeting",
-      "start": "2024-01-15T14:00:00",
-      "end": "2024-01-15T15:00:00"
-    }
-  ]
-}
-```
-
-### POST /calendar-add-event
-
-Create a new calendar event.
-
-```json
-// Request
-{
-  "summary": "Team Meeting",
-  "start": "2024-01-15T14:00:00",
-  "end": "2024-01-15T15:00:00"
-}
-
-// Response
-{
-  "success": true
-}
-```
-
-### POST /calendar-tasks
-
-Get tasks/todos.
-
-```json
-// Response
-{
-  "tasks": [
-    {"summary": "Buy groceries", "status": "NEEDS-ACTION"},
-    {"summary": "Call mom", "status": "COMPLETED"}
-  ]
-}
-```
-
----
-
-## Weather Endpoints
-
-### POST /weather
-
-Get current weather for a location.
-
-```json
-// Request
-{
-  "location": "New York"  // optional - auto-detects if not provided
-}
-
-// Response
-{
-  "temperature": 72,
-  "condition": "Sunny",
-  "humidity": 45,
-  "location": "New York, NY"
-}
-```
+> **Note:** Spotify, Philips Hue, Calendar, and Weather functionality is accessed through the LangGraph agent via voice commands, not through separate REST endpoints. The agent uses tools defined in `src/tools/` to handle these integrations.
 
 ---
 

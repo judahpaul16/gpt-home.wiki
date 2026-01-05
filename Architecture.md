@@ -187,11 +187,11 @@ GPT Home uses a **microservices architecture** with Docker Compose profiles:
 
 | Path Pattern | Destination | Purpose |
 |--------------|-------------|---------|
-| `/api/*` | `app:8000` | API endpoints (callback, dark-mode) |
+| `/api/*` | `app:8000` | API endpoints (display, audio, dark-mode) |
 | `/logs/stream` | `app:8000` | SSE event log streaming |
 | `/logs`, `/chat` | `app:8000` | Backend API endpoints |
 | `/get-local-ip`, `/gptRestart`, `/spotifyRestart` | `app:8000` | System control endpoints |
-| `/spotify-*`, `/reauthorize-spotify` | `app:8000` | Spotify integration |
+| `/spotify-control` | `app:8000` | Spotify playback control |
 | `/connect-service`, `/disconnect-service` | `app:8000` | Service management |
 | `/health` | Static 200 OK | Nginx healthcheck |
 | `/*` (default) | `web:80` | React frontend (prod: nginx, dev: dev-server) |

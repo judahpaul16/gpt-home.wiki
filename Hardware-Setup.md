@@ -79,11 +79,16 @@ Full displays support all display modes and animations:
 | HDMI Display | Framebuffer | Various | Full color, any resolution |
 
 **Available Display Modes** (full displays only):
-- **Smart** - Context-aware display based on current activity (tool animations, responses)
+- **Smart (Contextual)** - Intelligent display that adapts to activity:
+  - Shows clock when idle
+  - Displays user message bubbles when you speak
+  - Shows tool-specific animations (weather, music, lights, timer, etc.)
+  - Real-time audio waveform visualization during TTS responses
+  - Smooth transitions between states
 - **Clock** - Digital clock display with date
 - **Weather** - Current weather conditions with animations
 - **Gallery** - Rotating image slideshow
-- **Waveform** - Audio visualization
+- **Waveform** - Audio visualization (standalone mode)
 - **Off** - Display disabled
 
 ### Simple Text Displays (I2C OLED)
@@ -232,27 +237,69 @@ The I2C OLED is handled by the legacy display system in `common.py` via `initLCD
 
 ## Audio Configuration
 
+### Web UI Configuration (Recommended)
+
+The easiest way to configure audio is through the web interface:
+
+1. Navigate to **Settings** → **Hardware** section
+2. Under **Audio Output**, select your preferred device from the dropdown
+3. Available devices include:
+   - **bcm2835 Headphones** - 3.5mm audio jack (default)
+   - **bcm2835 HDMI** - HDMI audio output
+   - **USB Audio** - USB speakers/DAC (if connected)
+4. Adjust volume using the slider
+5. The container will **automatically restart** when you change the audio device
+
+#### HDMI Audio Auto-Selection
+
+When an HDMI display is connected, the system automatically:
+- Detects the HDMI audio device
+- Configures audio output to use HDMI
+- This overrides the default headphone jack setting
+
+If you prefer to use the 3.5mm jack even with HDMI connected, manually select "bcm2835 Headphones" in the web UI after startup.
+
 ### ALSA Configuration
 
-The system uses ALSA for audio. Create `/etc/asound.conf`:
+The system uses ALSA for audio. The web UI automatically manages `/etc/asound.conf`, but you can also configure it manually:
 
 ```bash
 sudo nano /etc/asound.conf
 ```
 
+**For 3.5mm Headphone Jack (default):**
 ```
-# Default PCM device (speaker)
 pcm.!default {
-    type hw
-    card Headphones
+    type plug
+    slave.pcm {
+        type hw
+        card Headphones
+        device 0
+    }
 }
-
-# Default control device
 ctl.!default {
     type hw
     card Headphones
 }
 ```
+
+**For HDMI Audio Output:**
+```
+pcm.!default {
+    type plug
+    slave.pcm {
+        type hw
+        card vc4hdmi0
+        device 0
+    }
+}
+ctl.!default {
+    type hw
+    card vc4hdmi0
+}
+```
+
+> **Note:** Using `type plug` instead of `type hw` provides automatic format conversion, improving compatibility with various audio applications.
 
 ### Finding Audio Devices
 
@@ -260,11 +307,17 @@ ctl.!default {
 # List playback devices
 aplay -l
 
+# Example output:
+# card 0: Headphones [bcm2835 Headphones], device 0: bcm2835 Headphones [bcm2835 Headphones]
+# card 1: vc4hdmi0 [vc4-hdmi-0], device 0: MAI PCM i2s-hifi-0 [MAI PCM i2s-hifi-0]
+# card 2: vc4hdmi1 [vc4-hdmi-1], device 0: MAI PCM i2s-hifi-0 [MAI PCM i2s-hifi-0]
+
 # List recording devices  
 arecord -l
 
-# Test speaker
-speaker-test -t wav -c 2
+# Test speaker (replace card number as needed)
+speaker-test -c 2 -D plughw:0,0  # Headphones
+speaker-test -c 2 -D plughw:1,0  # HDMI
 
 # Test microphone
 arecord -d 5 test.wav
@@ -288,16 +341,26 @@ arecord -D plughw:1,0 -f cd -d 5 test.wav
 
 ### Volume Control
 
+**Via Web UI:**
+- Navigate to Settings → Hardware → Audio Output
+- Use the volume slider to adjust output level
+
+**Via Command Line:**
 ```bash
 # Open mixer
 alsamixer
 
-# Set speaker volume (0-100)
-amixer set Master 80%
+# Set volume (tries multiple mixer controls for compatibility)
+amixer sset Master 80%    # General
+amixer sset PCM 80%       # PCM output
+amixer sset Headphone 80% # Headphones
+amixer sset HDMI 80%      # HDMI audio
 
 # Set microphone volume
-amixer set Capture 80%
+amixer sset Capture 80%
 ```
+
+> **Tip:** Different audio cards use different mixer control names. If one command doesn't work, try another.
 
 ---
 
@@ -313,9 +376,9 @@ bitrate = 320
 cache_path = "/root/.spotifyd/cache"
 disable_discovery = false
 zeroconf_port = 1234
-use_mpris = false
+use_mpris = true
 
-# Optional: credentials (set via web interface)
+# Optional: credentials for Spotify Connect (set via web interface)
 # username = "your-spotify-username"
 # password = "your-spotify-password"
 ```
@@ -632,12 +695,46 @@ arecord -l
 2. Verify volume:
 ```bash
 amixer
+alsamixer  # Interactive mixer
 ```
 
 3. Test with simple playback:
 ```bash
 speaker-test -t sine -f 440 -c 2
 ```
+
+4. **Audio coming from wrong device (e.g., headphones instead of HDMI):**
+   - The container must be restarted after changing audio devices in the web UI
+   - Check current ALSA config:
+   ```bash
+   docker exec gpt-home-app-1 cat /etc/asound.conf
+   ```
+   - Restart the container:
+   ```bash
+   docker compose restart app
+   ```
+
+5. **HDMI audio not working:**
+   - Ensure HDMI is set to output audio in `/boot/firmware/config.txt`:
+   ```
+   hdmi_drive=2
+   ```
+   - Check HDMI audio device exists:
+   ```bash
+   aplay -l | grep -i hdmi
+   ```
+   - Test HDMI audio directly:
+   ```bash
+   speaker-test -c 2 -D plughw:1,0  # Adjust card number as needed
+   ```
+
+6. **Volume changes not taking effect:**
+   - Different cards use different mixer controls (Master, PCM, Headphone, HDMI)
+   - Try setting volume on specific control:
+   ```bash
+   amixer sset PCM 80%
+   amixer sset Headphone 80%
+   ```
 
 ### Microphone Not Detecting Speech
 
