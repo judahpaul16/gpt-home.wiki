@@ -11,7 +11,7 @@ Welcome to the GPT Home developer wiki! This documentation provides in-depth tec
 | [🔧 Tools Reference](Tools-Reference) | All available tools: weather, Spotify, lights, calendar, alarms |
 | [🧠 Memory System](Memory-System) | LangMem integration, semantic/episodic memory, PostgreSQL storage |
 | [🌐 API Reference](API-Reference) | FastAPI endpoints, SSE streaming, and REST API |
-| [🔌 Hardware Setup](Hardware-Setup) | Raspberry Pi configuration, OLED display, audio setup |
+| [🔌 Hardware Setup](Hardware-Setup) | Raspberry Pi configuration, I2C display, audio setup |
 | [⚙️ Configuration](Configuration) | Environment variables, settings.json, LiteLLM providers |
 | [💻 Development Guide](Development-Guide) | Local development, Docker builds, contributing |
 
@@ -58,16 +58,23 @@ gpt-home/
 │   ├── common.py           # Shared utilities (LCD, TTS, speech recognition)
 │   ├── backend.py          # FastAPI application and routes
 │   ├── routes.py           # Action router (main agent interface)
+│   ├── actions.py          # Legacy action functions (weather, Spotify, etc.)
+│   ├── audio_capture.py    # Real-time audio capture for waveform visualization
 │   ├── settings.json       # Runtime configuration
 │   ├── agent/              # LangGraph agent implementation
 │   │   ├── core.py         # GPTHomeAgent class
 │   │   ├── config.py       # AgentConfig with builder pattern
 │   │   └── state.py        # Agent state schema
-│   ├── display/            # Display management (TFT/OLED)
+│   ├── display/            # Display management (TFT/I2C)
 │   │   ├── base.py         # BaseDisplay class and DisplayMode enum
 │   │   ├── detection.py    # Auto-detect connected displays
 │   │   ├── factory.py      # Display factory pattern
-│   │   └── manager.py      # DisplayManager singleton
+│   │   ├── manager.py      # DisplayManager singleton
+│   │   ├── animations.py   # Animation utilities
+│   │   ├── integration.py  # Tool context parsing for display
+│   │   └── drivers/        # Display driver implementations
+│   │       ├── kmsdrm.py   # KMS/DRM driver (full displays)
+│   │       └── i2c_oled.py # I2C text display
 │   ├── memory/             # Memory management
 │   │   ├── manager.py      # MemoryManager facade
 │   │   └── store.py        # Memory store factory

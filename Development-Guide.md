@@ -79,6 +79,8 @@ gpt-home/
 │   ├── backend.py          # FastAPI application
 │   ├── common.py           # Shared utilities
 │   ├── routes.py           # Action router
+│   ├── actions.py          # Legacy action functions (weather, Spotify, etc.)
+│   ├── audio_capture.py    # Real-time audio capture for waveform visualization
 │   ├── settings.json       # Runtime configuration
 │   ├── requirements.txt    # Python dependencies
 │   ├── agent/              # LangGraph agent
@@ -86,12 +88,17 @@ gpt-home/
 │   │   ├── core.py         # GPTHomeAgent class
 │   │   ├── config.py       # AgentConfig
 │   │   └── state.py        # AgentState schema
-│   ├── display/            # Display management (TFT/OLED)
+│   ├── display/            # Display management (TFT/I2C)
 │   │   ├── __init__.py
 │   │   ├── base.py         # BaseDisplay class and DisplayMode enum
 │   │   ├── detection.py    # Auto-detect connected displays
 │   │   ├── factory.py      # Display factory pattern
-│   │   └── manager.py      # DisplayManager singleton
+│   │   ├── manager.py      # DisplayManager singleton
+│   │   ├── animations.py   # Animation utilities
+│   │   ├── integration.py  # Tool context parsing for display
+│   │   └── drivers/        # Display driver implementations
+│   │       ├── kmsdrm.py   # KMS/DRM driver (full displays)
+│   │       └── i2c_oled.py # I2C text display
 │   ├── memory/             # Memory management
 │   │   ├── __init__.py
 │   │   ├── manager.py      # MemoryManager
@@ -555,12 +562,32 @@ test: add tests for calendar tool
 
 ### Common Issues
 
-**Agent not responding:**
-```python
-# Enable debug logging
-import logging
-logging.basicConfig(level=logging.DEBUG)
-```
+**Agent not responding after wake word:**
+
+1. Check if audio is reaching the VAD threshold in logs:
+   ```
+   Audio below speech threshold: -62.8 dB < -50.0 dB, skipping API call
+   ```
+   
+2. If you see the above message, your mic gain is too low or VAD threshold is too high:
+   - Go to Settings → Hardware → Microphone Input
+   - Increase **Mic Gain** (try 70-80%)
+   - Lower **Voice Detection Threshold** (try -55 or -60 dB)
+
+3. Verify microphone is working:
+   ```bash
+   # List capture devices
+   arecord -l
+   
+   # Test recording (Ctrl+C to stop)
+   arecord -D plughw:2,0 -f cd test.wav
+   ```
+
+4. Enable debug logging for more detail:
+   ```python
+   import logging
+   logging.basicConfig(level=logging.DEBUG)
+   ```
 
 **Database connection issues:**
 ```bash

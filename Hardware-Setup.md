@@ -1,6 +1,6 @@
 # 🔌 Hardware Setup
 
-This page covers the hardware requirements, wiring, and configuration for running GPT Home on a Raspberry Pi with optional peripherals like an OLED display.
+This page covers the hardware requirements, wiring, and configuration for running GPT Home on a Raspberry Pi with optional peripherals like an display.
 
 ## Hardware Requirements
 
@@ -18,7 +18,7 @@ This page covers the hardware requirements, wiring, and configuration for runnin
 
 | Component | Purpose | Example |
 |-----------|---------|---------|
-| OLED Display (128x32) | Status display | [Amazon](https://www.amazon.com/dp/B08CDN5PSJ) |
+| I2C Display (128x32) | Status display | [Amazon](https://www.amazon.com/dp/B08CDN5PSJ) |
 | UPS Battery | Portable power | [Amazon](https://www.amazon.com/dp/B0C1GFX5LW) |
 | Case | Protection | [Amazon](https://www.amazon.com/dp/B07TTN1M7G) |
 | Standoffs & Screws | Mounting | [Amazon](https://www.amazon.com/dp/B07M7D8HMT) |
@@ -34,8 +34,8 @@ This page covers the hardware requirements, wiring, and configuration for runnin
                    └─────────────────────┘
 
                    3V3  (1) (2)  5V
-           SDA1  GPIO2  (3) (4)  5V        ◄─── OLED VCC
-           SCL1  GPIO3  (5) (6)  GND       ◄─── OLED GND
+           SDA1  GPIO2  (3) (4)  5V        ◄─── I2C Display VCC
+           SCL1  GPIO3  (5) (6)  GND       ◄─── I2C Display GND
                 GPIO4  (7) (8)  GPIO14
                    GND  (9) (10) GPIO15
                GPIO17 (11) (12) GPIO18
@@ -57,8 +57,8 @@ This page covers the hardware requirements, wiring, and configuration for runnin
                    ┌─────────────────────┐
                    │   I2C Connections   │
                    ├─────────────────────┤
-                   │ Pin 3 (GPIO2) = SDA │ ◄─── OLED SDA
-                   │ Pin 5 (GPIO3) = SCL │ ◄─── OLED SCL
+                   │ Pin 3 (GPIO2) = SDA │ ◄─── I2C Display SDA
+                   │ Pin 5 (GPIO3) = SCL │ ◄─── I2C Display SCL
                    └─────────────────────┘
 ```
 
@@ -81,9 +81,9 @@ Full displays support all display modes and animations:
 **Available Display Modes** (full displays only):
 - **Smart (Contextual)** - Intelligent display that adapts to activity:
   - Shows clock when idle
-  - Displays user message bubbles when you speak
+  - Real-time waveform visualization during user speech and TTS responses
+  - Automatically returns to clock after 3 seconds of silence
   - Shows tool-specific animations (weather, music, lights, timer, etc.)
-  - Real-time audio waveform visualization during TTS responses
   - Smooth transitions between states
 - **Clock** - Digital clock display with date
 - **Weather** - Current weather conditions with animations
@@ -91,20 +91,24 @@ Full displays support all display modes and animations:
 - **Waveform** - Audio visualization (standalone mode)
 - **Off** - Display disabled
 
-### Simple Text Displays (I2C OLED)
+**Host IP Display:** All display modes show the host IP address in the top-left corner. This is the Raspberry Pi's LAN IP (e.g., `192.168.x.x`), not a Docker internal address, allowing easy access to the web interface at `http://<displayed-ip>/settings`. The IP is obtained by querying the host-networked `spotifyd` container via `hostname -I`, which returns the actual network interface addresses.
+
+### Simple Text Displays (I2C)
 
 | Display Type | Interface | Resolution | Notes |
 |--------------|-----------|------------|-------|
 | OLED SSD1306 | I2C | 128x32 | Monochrome, text only |
 | OLED SSD1306 | I2C | 128x64 | Monochrome, text only |
 
-**⚠️ Important:** I2C OLED displays are **text-only** displays. They do NOT support display modes (Smart, Clock, Weather, Gallery, etc.). Instead, they serve as a simple output device for:
+**⚠️ Important:** I2C displays are **text-only** displays. They do NOT support display modes (Smart, Clock, Weather, Gallery, etc.). Instead, they serve as a simple output device for:
 
 - Showing the assistant's text responses
 - Displaying status messages (Listening, Thinking, etc.)
-- Showing IP address and system info
+- Showing host IP address and CPU temperature in the header
 
-This separation exists because the small monochrome OLED screens are not suitable for complex graphics and animations. If you want the full display experience with modes and animations, use a TFT LCD or HDMI display.
+**Host IP Display:** The I2C display shows the host IP address in the top-left corner of the header. This is the Raspberry Pi's LAN IP (e.g., `192.168.x.x`), not a Docker internal address, allowing easy access to the web interface at `http://<displayed-ip>/settings`. The IP is obtained by querying the host-networked `spotifyd` container via `hostname -I`.
+
+This separation exists because the small monochrome I2C display screens are not suitable for complex graphics and animations. If you want the full display experience with modes and animations, use a TFT LCD or HDMI display.
 
 ---
 
@@ -139,11 +143,11 @@ sudo reboot
 
 ---
 
-## OLED Display Setup (I2C) - Text Output Only
+## Display Setup (I2C) - Text Output Only
 
-The I2C OLED is an **optional** peripheral for displaying text responses. It's a simple, low-power way to see what the assistant is saying without looking at the web interface.
+The I2C display is an **optional** peripheral for displaying text responses. It's a simple, low-power way to see what the assistant is saying without looking at the web interface.
 
-> **Note:** The OLED does not support display modes (Smart, Clock, Weather, Gallery). Those features require a full graphical display like TFT LCD or HDMI.
+> **Note:** The I2C display does not support display modes (Smart, Clock, Weather, Gallery). Those features require a full graphical display like TFT LCD or HDMI.
 
 ### Wiring Diagram
 
@@ -203,7 +207,7 @@ Expected output:
 
 ### Display Manager
 
-The `DisplayManager` in `src/display/manager.py` handles **full graphical displays only** (TFT LCD, HDMI). It does NOT manage I2C OLED displays.
+The `DisplayManager` in `src/display/manager.py` handles **full graphical displays only** (TFT LCD, HDMI). It does NOT manage I2C displays.
 
 ```python
 from src.display.manager import DisplayManager
@@ -212,7 +216,7 @@ from src.display.base import DisplayMode
 # Get the display manager instance
 manager = DisplayManager.get_instance()
 
-# Initialize (auto-detects full displays, ignores I2C OLED)
+# Initialize (auto-detects full displays, ignores I2C displays)
 await manager.initialize()
 
 # Check if a full display is available
@@ -229,9 +233,9 @@ if manager.supports_modes:
 | Component | Manages | Features |
 |-----------|---------|----------|
 | `DisplayManager` | TFT LCD, HDMI | Display modes, animations, tool visualizations |
-| Legacy OLED (`common.py`) | I2C OLED | Simple text output for responses |
+| I2C Display (`common.py`) | I2C SSD1306 | Simple text output for responses |
 
-The I2C OLED is handled by the legacy display system in `common.py` via `initLCD()` and `updateLCD()`. This keeps the OLED as a lightweight text display rather than trying to render complex graphics on a tiny screen.
+The I2C display is handled by `common.py` via `init_i2c_display()` and `update_i2c_display()`. This keeps the I2C display as a lightweight text display rather than trying to render complex graphics on a tiny screen.
 
 ---
 
@@ -568,20 +572,59 @@ GPT Home supports display hotswapping - you can connect/disconnect displays with
 
 > **Note:** The setup script automatically configures `hdmi_force_hotplug=1` and `hdmi_drive=2` in `/boot/config.txt` for HDMI hotplug support.
 
-### Display Drivers
+### Display Driver
 
-GPT Home includes two display drivers for full graphical displays:
+GPT Home uses **KMS/DRM** for full graphical displays:
 
-| Driver | Device | Use Case |
-|--------|--------|----------|
-| **Framebuffer** | `/dev/fb0` | Legacy systems, Pi 3/4 with fkms driver |
-| **DRM** | `/dev/dri/card*` | Pi 5, modern systems with KMS driver |
+| Display Type | Driver | Notes |
+|--------------|--------|-------|
+| HDMI / TFT LCD | KMS/DRM (SDL2) | Direct rendering via `/dev/dri` |
+| I2C Display | I2C (ssd1306) | Text-only, no compositor needed |
 
-The system automatically selects the appropriate driver:
-- If `/dev/fb0` exists → Uses Framebuffer driver
-- If only `/dev/dri/card*` exists → Uses DRM driver (Raspberry Pi 5)
+No Wayland compositor or X11 is required - the application renders directly to the display hardware.
 
-The DRM driver works directly with the kernel's Direct Rendering Manager without requiring a framebuffer device.
+---
+
+### KMS/DRM Display Setup
+
+GPT Home uses SDL2 with the KMS/DRM backend to render directly to display hardware via `/dev/dri`. This approach does **not** require a Wayland compositor or X11 - the application renders directly to the framebuffer.
+
+#### Requirements
+
+- DRM device access (`/dev/dri/card*`)
+- Proper permissions (container runs privileged or has device access)
+- KMS-compatible display driver
+
+#### Docker Configuration
+
+The docker-compose.yml is already configured for KMS/DRM:
+
+```yaml
+services:
+  app:
+    environment:
+      SDL_VIDEODRIVER: kmsdrm
+      SDL_KMSDRM_REQUIRE_DRM_MASTER: "0"
+      XDG_RUNTIME_DIR: /tmp
+    devices:
+      - /dev/dri:/dev/dri
+    privileged: true
+```
+
+#### Verifying KMS/DRM Setup
+
+```bash
+# Check for DRM devices
+ls -la /dev/dri/
+
+# Check connector status
+cat /sys/class/drm/card*-*/status
+
+# Use the API to check display status
+curl http://gpt-home.local/api/display/status | jq
+```
+
+I2C displays do not require KMS/DRM and will work regardless.
 
 ### Display Debug Information
 
@@ -667,7 +710,7 @@ app:
     - /dev/dri:/dev/dri
 ```
 
-### I2C OLED Not Working
+### I2C Display Not Working
 
 1. Check I2C is enabled:
 ```bash
@@ -752,6 +795,45 @@ alsamixer  # Increase Capture level
 ```bash
 lsusb -v  # Look for power warnings
 ```
+
+4. **Microphone device not found automatically:**
+   
+   The system auto-detects USB microphones by searching for devices with keywords like "usb", "microphone", "mic" in priority order. If your microphone isn't detected:
+   
+   ```bash
+   # List all audio input devices
+   arecord -l
+   
+   # Check container logs for device selection
+   docker logs gpt-home-app-1 2>&1 | grep -i "microphone\|AudioCapture"
+   ```
+   
+   Look for messages like:
+   - `[AudioCapture] Selected microphone: <device name>` - Device was found
+   - `[AudioCapture] No microphone device found` - No suitable device detected
+   - `[AudioCapture] Microphone device validation failed` - Device exists but can't be opened
+
+5. **"No Default Input Device Available" error:**
+   
+   This means no default ALSA input device is configured. The system will still try to find USB microphones automatically. Ensure your USB microphone is connected:
+   ```bash
+   # Verify USB device is connected
+   lsusb | grep -i audio
+   
+   # Check if it appears as an ALSA device
+   cat /proc/asound/cards
+   ```
+
+6. **ALSA assertion failures or crashes:**
+   
+   If you see errors like `PaAlsaStream_Initialize: Assertion failed`, the device may be misconfigured or in use by another process:
+   ```bash
+   # Check for processes using audio
+   fuser -v /dev/snd/*
+   
+   # Restart the container to release audio devices
+   docker compose restart app
+   ```
 
 ---
 

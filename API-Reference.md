@@ -55,10 +55,10 @@ Read or update application settings.
   "model": "gpt-4o-mini",
   "temperature": 0.7,
   "max_tokens": 1024,
-  "keyword": "hey gpt",
-  "sayHeard": "true",
+  "keyword": "computer",
+  "sayHeard": false,
   "custom_instructions": "",
-  "dark_mode": "false",
+  "dark_mode": true,
   "litellm_api_key": "sk-..."
 }
 ```
@@ -91,7 +91,7 @@ Toggle dark mode for the web interface.
 // Response
 {
   "success": true,
-  "darkMode": "true"
+  "darkMode": true
 }
 ```
 
@@ -403,7 +403,7 @@ Get current Spotify playback state.
 
 ## Display Endpoints
 
-GPT Home supports TFT LCD and OLED displays with multiple display modes.
+GPT Home supports TFT LCD and I2C displays with multiple display modes.
 
 ### GET /api/display/status
 
@@ -454,6 +454,15 @@ Set the display mode.
 | `waveform` | Audio waveform visualization |
 | `off` | Display off (blank screen) |
 
+**Waveform Behavior:**
+
+- **Real-time user speech visualization:** When the user speaks, the display shows a real-time waveform visualization of their voice. Audio is captured using streaming mode from the speech recognition library, allowing amplitude data to be extracted and displayed while simultaneously being processed for speech-to-text.
+- **TTS playback visualization:** When the assistant speaks (TTS), the waveform shows the audio output amplitude.
+- **All display modes:** User speech triggers waveform visualization in SMART, CLOCK, WEATHER, GALLERY, and WAVEFORM modes. The display temporarily switches to waveform view during listening, then returns to the previous mode.
+- **SMART mode silence timeout:** In SMART mode, after 3 seconds of silence (no audio detected), the display automatically returns to clock mode. This keeps the display contextual—showing waveform only when there's actual audio activity.
+- **Flat bars when idle:** When no audio is detected, the waveform shows flat 2-pixel bars.
+- **Screensaver:** User speech activity automatically deactivates the screensaver and returns to the previous display mode.
+
 ### POST /api/display/test
 
 Display a test message on the screen.
@@ -470,19 +479,30 @@ Display a test message on the screen.
 
 Upload an image to the gallery. Accepts multipart form data.
 
+**Limits:**
+- Maximum file size: 50MB
+- Supported formats: JPEG, PNG, GIF, BMP, WebP
+
 ```
 Content-Type: multipart/form-data
 Field: file (image file)
 ```
 
 ```json
-// Response
+// Success Response
 {
   "success": true,
   "name": "image.jpg",
   "path": "/path/to/gallery/image.jpg",
   "size": 102400
 }
+
+// Error Responses
+// 400 - Invalid file type
+{"success": false, "message": "Invalid file type: .txt"}
+
+// 413 - File too large (nginx limit)
+// Returns HTTP 413 Request Entity Too Large
 ```
 
 ### DELETE /api/display/gallery/{filename}
@@ -537,6 +557,101 @@ Get detailed display debug information for troubleshooting.
     "hdmi_force_hotplug": "1",
     "hdmi_drive": "2"
   }
+}
+```
+
+---
+
+## Screensaver Endpoints
+
+The screensaver is a burn-in protection layer that works across all display modes. When active, it pauses the current mode and shows an animated screensaver. User activity (voice commands, interactions) automatically deactivates it and resumes the previous display mode.
+
+### GET /api/display/screensaver/status
+
+Get screensaver status and settings.
+
+```json
+// Response
+{
+  "success": true,
+  "enabled": true,
+  "timeout": 300,
+  "style": "starfield",
+  "is_active": false,
+  "current_mode": "smart",
+  "time_until_activation": 245.5,
+  "available_styles": ["starfield", "matrix", "bounce", "fade"]
+}
+```
+
+### POST /api/display/screensaver/settings
+
+Update screensaver settings.
+
+```json
+// Request
+{
+  "enabled": true,
+  "timeout": 600,
+  "style": "matrix"
+}
+
+// Response
+{
+  "success": true,
+  "message": "Screensaver settings updated",
+  "settings": {
+    "enabled": true,
+    "timeout": 600,
+    "style": "matrix"
+  }
+}
+```
+
+**Available Styles:**
+
+| Style | Description |
+|-------|-------------|
+| `starfield` | Stars flying through space (3D effect) |
+| `matrix` | Matrix-style digital rain |
+| `bounce` | Bouncing logo that changes color on edge hits (DVD style) |
+| `fade` | Smooth color cycling with pulsing rings and centered clock |
+
+### POST /api/display/screensaver/activate
+
+Manually activate the screensaver.
+
+```json
+// Response
+{
+  "success": true,
+  "message": "Screensaver activated",
+  "paused_mode": "smart"
+}
+```
+
+### POST /api/display/screensaver/deactivate
+
+Manually deactivate the screensaver and return to previous mode.
+
+```json
+// Response
+{
+  "success": true,
+  "message": "Screensaver deactivated",
+  "resumed_mode": "smart"
+}
+```
+
+### POST /api/display/screensaver/poke
+
+Register activity to reset the screensaver inactivity timer.
+
+```json
+// Response
+{
+  "success": true,
+  "message": "Activity registered"
 }
 ```
 
@@ -614,13 +729,207 @@ Set audio volume level.
 }
 ```
 
+### GET /api/audio/mic-gain
+
+Get current microphone capture gain level.
+
+```json
+// Response
+{
+  "gain": 80,
+  "card": "2"
+}
+```
+
+### POST /api/audio/mic-gain
+
+Set microphone capture gain level. On startup, the system auto-sets gain to 30% if it detects the current level is below 50%.
+
+```json
+// Request
+{
+  "gain": 80
+}
+
+// Response
+{
+  "success": true,
+  "gain": 80,
+  "card": "2"
+}
+```
+
+### GET /api/audio/vad-threshold
+
+Get current voice activity detection (VAD) threshold.
+
+```json
+// Response
+{
+  "threshold": -50.0
+}
+```
+
+### POST /api/audio/vad-threshold
+
+Set VAD threshold in dB. Lower values = more sensitive (picks up quieter speech), higher values = less sensitive (rejects background noise). Default is -50 dB.
+
+```json
+// Request
+{
+  "threshold": -50
+}
+
+// Response
+{
+  "success": true,
+  "threshold": -50.0
+}
+```
+
+---
+
+## System Monitor Endpoints
+
+### GET /api/system/stats
+
+Get current system resource usage statistics (CPU, memory, disk, network).
+
+```json
+// Response
+{
+  "cpu": {
+    "percent": [12.5, 8.3, 15.2, 10.1],
+    "percent_total": 11.5,
+    "count": 4,
+    "count_logical": 4,
+    "freq_current": 1500.0,
+    "freq_max": 1800.0,
+    "load_avg": [0.52, 0.48, 0.45]
+  },
+  "memory": {
+    "total": 4294967296,
+    "available": 2147483648,
+    "used": 2147483648,
+    "percent": 50.0,
+    "swap_total": 1073741824,
+    "swap_used": 0,
+    "swap_percent": 0.0
+  },
+  "disk": {
+    "total": 32212254720,
+    "used": 16106127360,
+    "free": 16106127360,
+    "percent": 50.0
+  },
+  "network": {
+    "bytes_sent": 1234567890,
+    "bytes_recv": 9876543210,
+    "packets_sent": 12345,
+    "packets_recv": 54321
+  },
+  "temperatures": {
+    "cpu_thermal": 45.2
+  },
+  "boot_time": 1704067200.0,
+  "timestamp": 1704153600.0
+}
+```
+
+### GET /api/system/processes
+
+Get list of running processes sorted by resource usage.
+
+```json
+// Response
+{
+  "processes": [
+    {
+      "pid": 1234,
+      "name": "python",
+      "cpu_percent": 15.2,
+      "memory_percent": 8.5,
+      "status": "running",
+      "username": "root",
+      "create_time": 1704067200.0
+    }
+  ],
+  "total": 150
+}
+```
+
+### GET /api/system/info
+
+Get static system information.
+
+```json
+// Response
+{
+  "system": "Linux",
+  "node": "raspberrypi",
+  "release": "6.1.0-rpi7-rpi-v8",
+  "version": "#1 SMP PREEMPT Debian 1:6.1.63-1+rpt1",
+  "machine": "aarch64",
+  "processor": "",
+  "python_version": "3.11.2",
+  "boot_time": 1704067200.0,
+  "uptime": 86400.0
+}
+```
+
+---
+
+## Terminal WebSocket Endpoint
+
+### WS /api/terminal/ws
+
+WebSocket endpoint providing interactive shell access to the system. Uses a PTY (pseudo-terminal) to provide a full terminal experience including support for interactive applications like `vim`, `htop`, etc.
+
+**Connection:**
+```javascript
+const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+const ws = new WebSocket(`${protocol}//${window.location.host}/api/terminal/ws`);
+ws.binaryType = "arraybuffer";
+```
+
+**Sending Input:**
+```javascript
+// Send text/keystrokes to the terminal
+ws.send("ls -la\n");
+
+// Send resize event when terminal dimensions change
+ws.send(JSON.stringify({
+  type: "resize",
+  rows: 24,
+  cols: 80
+}));
+```
+
+**Receiving Output:**
+```javascript
+ws.onmessage = (event) => {
+  if (event.data instanceof ArrayBuffer) {
+    const text = new TextDecoder().decode(event.data);
+    terminal.write(text);
+  }
+};
+```
+
+**Features:**
+- Full PTY support with ANSI color codes
+- Terminal resize support
+- Automatic reconnection on disconnect
+- xterm-256color terminal type
+
+**Security Note:** This endpoint provides shell access to the container. In production environments, ensure appropriate authentication and network security measures are in place.
+
 ---
 
 ## System Control Endpoints
 
 ### POST /get-local-ip
 
-Get the device's local IP address.
+Get the host's LAN IP address. This endpoint queries the host-networked `spotifyd` container via `docker exec gpt-home-spotifyd-1 hostname -I` to retrieve the actual LAN IP (e.g., `192.168.x.x`), rather than a Docker internal address. Falls back to `gpt-home.local` if the query fails.
 
 ```json
 // Response
@@ -628,6 +937,8 @@ Get the device's local IP address.
   "ip": "192.168.1.50"
 }
 ```
+
+**Note:** This IP is displayed on connected displays (TFT/I2C) and used in configuration messages to help users access the web interface.
 
 ### POST /gptRestart
 

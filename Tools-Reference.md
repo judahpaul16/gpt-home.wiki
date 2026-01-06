@@ -201,8 +201,15 @@ async def spotify_tool(command: str) -> str:
 ### Setup Steps
 
 1. Create app at [Spotify Developer Dashboard](https://developer.spotify.com/dashboard)
-2. Set environment variables or configure via web interface at `/settings`
+2. Set environment variables or configure via web interface at `http://<host-ip>/settings`
 3. Optional: Add Spotify username/password for Spotify Connect device visibility
+
+### Not Configured Response
+
+If Spotify credentials are not set, the tool returns:
+> "Spotify is not configured. Please visit http://\<host-ip\>/settings to add your Spotify Client ID and Client Secret."
+
+The host IP is automatically detected from inside the Docker container.
 
 ---
 
@@ -263,8 +270,15 @@ def lights_tool(command: str) -> str:
 ### Bridge Pairing
 
 1. Press the button on your Hue Bridge
-2. Run pairing script or use the web interface
-3. Save the generated username to `.env`
+2. Connect via web interface at `http://<host-ip>/settings`
+3. Username is saved automatically after successful pairing
+
+### Not Configured Response
+
+If Philips Hue is not configured, the tool returns:
+> "Philips Hue is not configured. Please visit http://\<host-ip\>/settings to connect your Hue Bridge."
+
+The host IP is automatically detected from inside the Docker container.
 
 ---
 
@@ -330,6 +344,13 @@ def calendar_tool(command: str) -> str:
 | Google | `https://apidata.googleusercontent.com/caldav/v2/calid/events` |
 | iCloud | `https://caldav.icloud.com/` |
 | Fastmail | `https://caldav.fastmail.com/dav/calendars/user/` |
+
+### Not Configured Response
+
+If CalDAV credentials are not set, the tool returns:
+> "Calendar is not configured. Please visit http://\<host-ip\>/settings to add your CalDAV credentials."
+
+The host IP is automatically detected from inside the Docker container.
 
 ---
 

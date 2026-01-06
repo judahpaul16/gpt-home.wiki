@@ -122,17 +122,21 @@ Located at `src/settings.json`, this file contains runtime configuration editabl
   "temperature": 0.7,
   "custom_instructions": "",
   "speechEngine": "litellm",
-  "dark_mode": "true",
-  "sayHeard": "false",
+  "dark_mode": true,
+  "sayHeard": false,
   "display_mode": "smart",
   "gallery_interval": 10,
-  "weather_update_interval": 300
+  "weather_update_interval": 300,
+  "screensaver_enabled": true,
+  "screensaver_timeout": 300,
+  "screensaver_style": "starfield",
+  "vadThresholdDb": -35.0
 }
 ```
 
-> **Note:** The `display_mode` and `gallery_interval` settings only apply to **full graphical displays** (TFT LCD, HDMI). I2C OLED displays are text-only and do not support display modes. See [Hardware Setup](Hardware-Setup#display-setup) for details.
+> **Note:** The `display_mode` and `gallery_interval` settings only apply to **full graphical displays** (TFT LCD, HDMI). I2C displays are text-only and do not support display modes. See [Hardware Setup](Hardware-Setup#display-setup) for details.
 >
-> **OLED IP address / Docker networking:** The OLED now attempts to dynamically detect an appropriate IP address (best-effort) — typically the outbound interface address used to reach the network. If you need the host machine's LAN IP to be shown reliably, run the `app` service with host networking (add `network_mode: host` to the `app` service in docker-compose.yml). Ensure the container can access display devices (for example, `privileged: true` and device mappings such as `devices: - /dev/dri:/dev/dri - /dev/i2c-1:/dev/i2c-1`), then use Settings → Display → Refresh to re-detect and initialize the display.
+> **I2C IP address / Docker networking:** The I2C display now attempts to dynamically detect an appropriate IP address (best-effort) — typically the outbound interface address used to reach the network. If you need the host machine's LAN IP to be shown reliably, run the `app` service with host networking (add `network_mode: host` to the `app` service in docker-compose.yml). Ensure the container can access display devices (for example, `privileged: true` and device mappings such as `devices: - /dev/dri:/dev/dri - /dev/i2c-1:/dev/i2c-1`), then use Settings → Display → Refresh to re-detect and initialize the display.
 
 ### Settings Reference
 
@@ -143,13 +147,26 @@ Located at `src/settings.json`, this file contains runtime configuration editabl
 | `temperature` | float | `0.7` | Response creativity (0-2) |
 | `max_tokens` | int | `1024` | Maximum response length |
 | `keyword` | string | `computer` | Wake word to trigger assistant |
-| `sayHeard` | string | `"false"` | Speak "Heard: ..." confirmation |
+| `sayHeard` | bool | `false` | Speak "Heard: ..." confirmation |
 | `speechEngine` | string | `"litellm"` | Speech engine: `pyttsx3`, `gtts`, or `litellm` |
 | `custom_instructions` | string | `""` | Additional system prompt text |
-| `dark_mode` | string | `"true"` | Web interface dark mode |
+| `dark_mode` | bool | `true` | Web interface dark mode |
 | `display_mode` | string | `"smart"` | Display mode: `smart`, `clock`, `weather`, `gallery`, `waveform`, or `off` (full displays only) |
 | `gallery_interval` | int | `10` | Gallery image rotation interval in seconds (full displays only) |
 | `weather_update_interval` | int | `300` | Weather data update interval in seconds |
+| `screensaver_enabled` | bool | `true` | Enable screensaver to prevent display burn-in |
+| `screensaver_timeout` | int | `300` | Seconds of inactivity before screensaver activates |
+| `screensaver_style` | string | `"starfield"` | Screensaver animation: `starfield`, `matrix`, `bounce`, or `fade` |
+| `vadThresholdDb` | float | `-50.0` | Voice Activity Detection threshold in dB. Higher values (e.g., -30) = less sensitive (rejects background noise). Lower values (e.g., -60) = more sensitive (catches quiet speech). Adjustable via web UI. |
+
+### Audio Input Settings
+
+The web interface provides controls for microphone input:
+
+- **Mic Gain**: Hardware capture volume (0-100%). Increase if your speech is too quiet (showing below -50 dB in logs). Controlled via ALSA mixer.
+- **Voice Detection Threshold**: Software VAD threshold (-80 to 0 dB). Audio below this level is ignored and not sent to STT. Adjust based on your environment's noise floor.
+
+**Tip**: If speech isn't being detected, check the logs for messages like `Audio below speech threshold: -62.8 dB < -50.0 dB`. Either increase mic gain or lower the VAD threshold.
 
 ---
 
@@ -343,8 +360,14 @@ services:
     build:
       dockerfile: compose/app/Dockerfile
     profiles: [prod]
+    environment:
+      SDL_VIDEODRIVER: kmsdrm
+      SDL_KMSDRM_REQUIRE_DRM_MASTER: "0"
+      XDG_RUNTIME_DIR: /tmp
     devices:
       - /dev/snd:/dev/snd
+      - /dev/i2c-1:/dev/i2c-1
+      - /dev/dri:/dev/dri
     privileged: true
 
   spotifyd:
@@ -387,6 +410,9 @@ The nginx reverse proxy (`contrib/nginx.conf`) includes SSE-optimized settings:
 | `./contrib/nginx.conf` | `/etc/nginx/nginx.conf` | nginx | Nginx configuration |
 | `/etc/asound.conf` | `/etc/asound.conf` | app, spotifyd | ALSA config |
 | `/dev/snd` | `/dev/snd` | app, spotifyd | Audio devices |
+| `/dev/dri` | `/dev/dri` | app | DRM/KMS display devices |
+| `/dev/i2c-1` | `/dev/i2c-1` | app | I2C display bus |
+| `/etc/localtime` | `/etc/localtime` | app | Timezone (read-only) |
 
 ---
 

@@ -12,7 +12,7 @@ GPT Home follows a modular, layered architecture designed for extensibility and 
 ├─────────────────────────────────────────────────────────────────────────────┤
 │  ┌─────────────────┐  ┌─────────────────┐  ┌─────────────────────────────┐  │
 │  │  Voice I/O      │  │  Web Interface  │  │  Display Manager            │  │
-│  │  ┌───────────┐  │  │  (React SPA)    │  │  (TFT LCD / OLED)           │  │
+│  │  ┌───────────┐  │  │  (React SPA)    │  │  (TFT LCD / HDMI / I2C)     │  │
 │  │  │ Mic (STT) │  │  │                 │  │                             │  │
 │  │  │ Speaker   │  │  │  Settings       │  │  Modes: Smart, Clock,       │  │
 │  │  │ (TTS/gTTS)│  │  │  Event Logs     │  │  Weather, Gallery, Waveform │  │
@@ -205,7 +205,7 @@ GPT Home uses a **microservices architecture** with Docker Compose profiles:
 │                           Main Loop (app.py)                             │
 │                                                                          │
 │   while True:                                                            │
-│       1. Display "Listening" on OLED                                     │
+│       1. Display "Listening" on I2C display                              │
 │       2. listen() → text via SpeechRecognition                           │
 │       3. Check for keyword ("hey gpt")                                   │
 │       4. Extract actual query                                            │
@@ -348,11 +348,11 @@ class BaseAgent(ABC):
 └─────────┘    └──────────┘    └────────────┘    └─────┬─────┘
                                                        │
                                                        ▼
-┌─────────┐    ┌──────────┐    ┌────────────┐    ┌───────────┐
-│ Output  │◀──│ speak()   │◀──│ Background │◀──│  Agent    │
-│ to User │    │ updateLCD│    │  Memory    │    │  Invoke   │
-└─────────┘    └──────────┘    │  Process   │    └───────────┘
-                               └────────────┘
+┌─────────┐    ┌──────────────────┐    ┌────────────┐    ┌───────────┐
+│ Output  │◀──│ speak()           │◀──│ Background │◀──│  Agent    │
+│ to User │    │ update_i2c_display│    │  Memory    │    │  Invoke   │
+└─────────┘    └──────────────────┘    │  Process   │    └───────────┘
+                                       └────────────┘
 ```
 
 ### Step-by-Step Flow
@@ -377,11 +377,12 @@ class BaseAgent(ABC):
    - Stores semantic/episodic memories in PostgreSQL
 
 5. **Output** (`common.py`)
-   - `speak_with_display()` handles synchronized speech + OLED output
-   - Words appear on OLED as they are spoken (word-by-word sync)
+   - `speak_with_display()` handles synchronized speech + I2C display output
+   - Words appear on I2C display as they are spoken (word-by-word sync)
    - Supports all TTS engines: LiteLLM, gTTS, pyttsx3
    - pyttsx3 uses native word callbacks for exact sync
    - LiteLLM/gTTS use audio duration-based timing via mutagen
+   - Screensaver protection layer prevents display burn-in after inactivity
 
 ---
 
