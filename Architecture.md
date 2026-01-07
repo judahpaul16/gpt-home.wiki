@@ -103,26 +103,26 @@ GPT Home uses a **microservices architecture** with Docker Compose profiles:
 ### Production Profile (`COMPOSE_PROFILES=prod` - default)
 
 ```
-┌───────────────────────────────────────────────────────────────────────────┐
-│                        Docker Compose Network                             │
-├───────────────────────────────────────────────────────────────────────────┤
-│                                                                           │
-│  ┌─────────────────┐       ┌─────────────────┐                            │
-│  │   nginx         │       │   spotifyd      │  ◀── network_mode: host   │
-│  │   (Reverse      │       │   + Avahi       │      (for mDNS discovery)  │
-│  │    Proxy)       │       │                 │                            │
-│  │   Port 80       │       │   Spotify       │                            │
-│  │                 │       │   Connect +     │                            │
-│  │   Routes:       │       │   gpt-home.local│                            │
-│  │   /api/* → app  │       └─────────────────┘                            │
-│  │   /logs/*→ app  │                                                      │
-│  │   /* → web:80   │                                                      │
-│  └────────┬────────┘                                                      │
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                        Docker Compose Network                                │
+├──────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│  ┌────────────────────┐       ┌─────────────────┐                            │
+│  │   nginx            │       │   spotifyd      │  ◀── network_mode: host    │
+│  │   (Reverse         │       │   + Avahi       │      (for mDNS discovery)  │
+│  │    Proxy)          │       │                 │                            │
+│  │   Port 80          │       │   Spotify       │                            │
+│  │                    │       │   Connect +     │                            │
+│  │   Routes:          │       │   gpt-home.local│                            │
+│  │   /api/* → backend │    └─────────────────┘                            │
+│  │   /logs/*→ backend │                                                   │
+│  │   /* → frontend:80 │                                                   │
+│  └────────┬───────────┘                                                   │
 │           │                                                               │
 │           ├────────────────────────────────┐                              │
-│           ▼                                ▼                              │
+│           ▼                                ▼                             │
 │  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐        │
-│  │   db            │    │   app           │    │   web           │        │
+│  │   db            │    │   backend       │    │   frontend      │        │
 │  │   (PostgreSQL)  │    │   (Voice +      │    │   (Static       │        │
 │  │                 │    │    Backend)     │    │    Frontend)    │        │
 │  │   pgvector/     │◀──│                 │    │                 │        │
@@ -143,25 +143,25 @@ GPT Home uses a **microservices architecture** with Docker Compose profiles:
 │                        Docker Compose Network                             │
 ├───────────────────────────────────────────────────────────────────────────┤
 │                                                                           │
-│  ┌─────────────────┐       ┌─────────────────┐                            │
-│  │   nginx         │       │   spotifyd      │  ◀── network_mode: host   │
-│  │   (Reverse      │       │   + Avahi       │      (for mDNS discovery)  │
-│  │    Proxy)       │       │                 │                            │
-│  │   Port 80       │       └─────────────────┘                            │
-│  │                 │                                                      │
-│  │   Routes:       │                                                      │
-│  │   /api/* → app  │                                                      │
-│  │   /logs/*→ app  │                                                      │
-│  │   /* → web:80   │  ◀── web-dev has alias "web" in Docker network      │
-│  └────────┬────────┘                                                      │
+│  ┌────────────────────┐       ┌─────────────────┐                         │
+│  │   nginx            │       │   spotifyd      │ ◀── network_mode: host  │
+│  │   (Reverse         │       │   + Avahi       │     (for mDNS discovery)│
+│  │    Proxy)          │       │                 │                         │
+│  │   Port 80          │       └─────────────────┘                         │
+│  │                    │                                                   │
+│  │   Routes:          │                                                   │
+│  │   /api/* → backend │                                                   │
+│  │   /logs/*→ backend │                                                   │
+│  │   /* → frontend:80 │  ◀── frontend-dev has alias "frontend"            │
+│  └────────┬───────────┘                        in Docker network          │
 │           │                                                               │
 │           ├────────────────────────────────┐                              │
-│           ▼                                ▼                              │
+│           ▼                                ▼                             │
 │  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────────┐    │
-│  │   db            │    │   app           │    │   web-dev           │    │
-│  │   (PostgreSQL)  │    │   (Voice +      │    │   (alias: "web")    │    │
+│  │   db            │    │   backend       │    │   frontend-dev      │    │
+│  │   (PostgreSQL)  │    │   (Voice +      │    │  (alias: "frontend")│    │
 │  │                 │    │    Backend)     │    │                     │    │
-│  │   pgvector      │◀──│                 │    │   React Dev Server  │    │
+│  │   pgvector      │ ◀──│                │     │   React Dev Server │     │
 │  │                 │    │   app.py +      │    │   Port 80 (internal)│    │
 │  │                 │    │   backend.py    │    │                     │    │
 │  │                 │    │   Port 8000     │    │   Volume: ./src/    │    │
@@ -177,24 +177,24 @@ GPT Home uses a **microservices architecture** with Docker Compose profiles:
 | Service | Image/Dockerfile | Port | Purpose | Profile |
 |---------|------------------|------|---------|---------|
 | `db` | `pgvector/pgvector:0.8.1-pg18-trixie` | 5432 (internal) | PostgreSQL + pgvector for memory storage | always |
-| `nginx` | `nginx:alpine` | 80 (exposed) | Reverse proxy: routes API→app:8000, static→web:80 | always |
-| `app` | `compose/app/Dockerfile` | 8000 (internal) | Voice assistant (app.py) + FastAPI backend (backend.py) | always |
-| `web` | `compose/web/Dockerfile` | 80 (internal) | Pre-built React static files via nginx | `prod` only |
-| `web-dev` | `compose/web/Dockerfile.dev` | 80 (internal) | React dev server with hot reload, network alias "web" | `dev` only |
+| `nginx` | `nginx:alpine` | 80 (exposed) | Reverse proxy: routes API→backend:8000, static→frontend:80 | always |
+| `backend` | `compose/app/Dockerfile` | 8000 (internal) | Single uvicorn process: FastAPI backend imports and runs voice assistant as background task | always |
+| `frontend` | `compose/web/Dockerfile` | 80 (internal) | Pre-built React static files via nginx | `prod` only |
+| `frontend-dev` | `compose/web/Dockerfile.dev` | 80 (internal) | React dev server with hot reload, network alias "frontend" | `dev` only |
 | `spotifyd` | `compose/spotifyd/Dockerfile` | host network | Spotify Connect + Avahi mDNS (gpt-home.local) | always |
 
 ### Nginx Routing Rules
 
 | Path Pattern | Destination | Purpose |
 |--------------|-------------|---------|
-| `/api/*` | `app:8000` | API endpoints (display, audio, dark-mode) |
-| `/logs/stream` | `app:8000` | SSE event log streaming |
-| `/logs`, `/chat` | `app:8000` | Backend API endpoints |
-| `/get-local-ip`, `/gptRestart`, `/spotifyRestart` | `app:8000` | System control endpoints |
-| `/spotify-control` | `app:8000` | Spotify playback control |
-| `/connect-service`, `/disconnect-service` | `app:8000` | Service management |
+| `/api/*` | `backend:8000` | API endpoints (display, audio, dark-mode) |
+| `/logs/stream` | `backend:8000` | SSE event log streaming |
+| `/logs`, `/chat` | `backend:8000` | Backend API endpoints |
+| `/get-local-ip`, `/gptRestart`, `/spotifyRestart` | `backend:8000` | System control endpoints |
+| `/spotify-control` | `backend:8000` | Spotify playback control |
+| `/connect-service`, `/disconnect-service` | `backend:8000` | Service management |
 | `/health` | Static 200 OK | Nginx healthcheck |
-| `/*` (default) | `web:80` | React frontend (prod: nginx, dev: dev-server) |
+| `/*` (default) | `frontend:80` | React frontend (prod: nginx, dev: dev-server) |
 
 ---
 
@@ -322,7 +322,29 @@ class MemoryManager:
         ...
 ```
 
-### 6. Template Method Pattern
+### 6. Strategy Pattern (Audio Detection)
+Centralized audio activity detection with pluggable strategies:
+
+```python
+# audio_activity.py
+class AudioActivityDetector:
+    """Singleton detector with configurable detection strategies."""
+    
+    def __init__(self):
+        self._strategies = {
+            DetectionStrategy.RMS: RMSDetectionStrategy(),
+            DetectionStrategy.PEAK: PeakDetectionStrategy(),
+            DetectionStrategy.WINDOWED_PEAK: WindowedPeakDetectionStrategy(),
+        }
+    
+    def set_strategy(self, strategy: DetectionStrategy) -> None:
+        self._active_strategy = strategy
+    
+    def analyze(self, audio_data: bytes, sample_width: int) -> AudioMetrics:
+        return self._strategies[self._active_strategy].detect(...)
+```
+
+### 7. Template Method Pattern
 Abstract base class for agents:
 
 ```python
@@ -350,33 +372,46 @@ class BaseAgent(ABC):
                                                        ▼
 ┌─────────┐    ┌──────────────────┐    ┌────────────┐    ┌───────────┐
 │ Output  │◀──│ speak()           │◀──│ Background │◀──│  Agent    │
-│ to User │    │ update_i2c_display│    │  Memory    │    │  Invoke   │
+│ to User │    │update_i2c_display│    │  Memory    │    │  Invoke   │
 └─────────┘    └──────────────────┘    │  Process   │    └───────────┘
                                        └────────────┘
 ```
 
 ### Step-by-Step Flow
 
-1. **Voice Input** (`common.py`)
-   - `listen()` captures audio via microphone
-   - Uses Google Speech Recognition for STT
+1. **Voice Input** (`common.py`, `audio_activity.py`)
+   - `listen()` captures audio via microphone with streaming waveform
+   - `_listen_with_streaming_waveform()` handles real-time waveform updates
+   - Activity registered on ALL displays (I2C + HDMI) when speech detected
+   - Screensaver deactivates immediately when audio activity is detected
+   - `AudioActivityDetector` analyzes audio for speech using configurable strategies
+   - VAD (Voice Activity Detection) filters silence before STT
+   - Uses LiteLLM (Whisper) or Google Speech Recognition for STT
    - Returns transcribed text
 
-2. **Keyword Detection** (`app.py`)
-   - Checks if "hey gpt" (configurable) is in text
-   - Extracts the actual query after keyword
+2. **Waveform Display Integration** (`display/manager.py`)
+   - `start_waveform()` clears screensaver immediately on any audio activity
+   - In SMART mode, microphone input skips waveform display (only TTS output shows waveform)
+   - `set_waveform_values()` registers activity when audio threshold exceeded
+   - SMART mode's `_clock_loop` checks `_waveform_active` flag to render waveform inline
+   - Waveform values sent via direct method calls (same process) at ~30fps during listening
 
-3. **Agent Processing** (`routes.py`, `agent/core.py`)
+3. **Keyword Detection** (`app.py`)
+   - Checks if "computer" (configurable) is in text
+   - Extracts the actual query after keyword
+   - Message immediately sent to agent via `action_router()` as async task
+
+4. **Agent Processing** (`routes.py`, `agent/core.py`)
    - `action_router()` is the main entry point
    - Agent searches memory for relevant context
    - ReAct loop: Think → Select Tool → Execute → Observe
    - Returns response string
 
-4. **Background Memory** (`routes.py`)
+5. **Background Memory** (`routes.py`)
    - Non-blocking task extracts memories
    - Stores semantic/episodic memories in PostgreSQL
 
-5. **Output** (`common.py`)
+6. **Output** (`common.py`)
    - `speak_with_display()` handles synchronized speech + I2C display output
    - Words appear on I2C display as they are spoken (word-by-word sync)
    - Supports all TTS engines: LiteLLM, gTTS, pyttsx3

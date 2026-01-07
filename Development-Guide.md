@@ -81,6 +81,7 @@ gpt-home/
 │   ├── routes.py           # Action router
 │   ├── actions.py          # Legacy action functions (weather, Spotify, etc.)
 │   ├── audio_capture.py    # Real-time audio capture for waveform visualization
+│   ├── audio_activity.py   # Unified audio activity detection (Strategy pattern)
 │   ├── settings.json       # Runtime configuration
 │   ├── requirements.txt    # Python dependencies
 │   ├── agent/              # LangGraph agent
@@ -128,14 +129,14 @@ GPT Home uses [Docker Compose profiles](https://docs.docker.com/compose/profiles
 
 | Profile | Services Started | Use Case |
 |---------|------------------|----------|
-| `prod` (default) | `db`, `nginx`, `app`, `web`, `spotifyd` | Production deployment |
-| `dev` | `db`, `nginx`, `app`, `web-dev`, `spotifyd` | Local development with React hot reload |
+| `prod` (default) | `db`, `nginx`, `backend`, `frontend`, `spotifyd` | Production deployment |
+| `dev` | `db`, `nginx`, `backend`, `frontend-dev`, `spotifyd` | Local development with React hot reload |
 
 > **Note:** 
-> - The `app` service runs both the voice assistant (`app.py`) and FastAPI backend (`backend.py`) on port 8000.
-> - The `web` service (prod) serves pre-built React static files via nginx on port 80.
-> - The `web-dev` service (dev) runs React dev server on port 80 with a network alias `web` so nginx routing works unchanged.
-> - `nginx` routes API requests to `app:8000` and static requests to `web:80` (which resolves to `web-dev` in dev mode).
+> - The `backend` service runs a single uvicorn process that starts FastAPI (`backend.py`) which imports and runs the voice assistant (`app.py`) as a background task. This allows direct method calls between components instead of HTTP.
+> - The `frontend` service (prod) serves pre-built React static files via nginx on port 80.
+> - The `frontend-dev` service (dev) runs React dev server on port 80 with a network alias `frontend` so nginx routing works unchanged.
+> - `nginx` routes API requests to `backend:8000` and static requests to `frontend:80` (which resolves to `frontend-dev` in dev mode).
 
 ```bash
 # Development
@@ -148,7 +149,7 @@ docker-compose up -d
 docker-compose build
 
 # View logs
-docker-compose logs -f app
+docker-compose logs -f backend
 ```
 
 ---
@@ -230,13 +231,13 @@ docker-compose build --no-cache
 docker-compose up -d
 
 # View logs
-docker-compose logs -f app
+docker-compose logs -f backend
 
 # Execute commands in container
-docker-compose exec app bash
+docker-compose exec backend bash
 
 # Restart after code changes
-docker-compose restart app
+docker-compose restart backend
 
 # Stop all services
 docker-compose down
@@ -249,20 +250,20 @@ docker-compose down -v
 
 ```bash
 # Shell access
-docker-compose exec app bash
+docker-compose exec backend bash
 
 # Python REPL
-docker-compose exec app /env/bin/python
+docker-compose exec backend /env/bin/python
 
 # Check container status
 docker-compose ps
 
 # View service logs
-docker-compose logs -f app
+docker-compose logs -f backend
 docker-compose logs -f spotifyd
 
 # Test agent directly
-docker-compose exec app /env/bin/python -c "
+docker-compose exec backend /env/bin/python -c "
 import asyncio
 from routes import action_router
 
@@ -483,6 +484,44 @@ export const MyComponent: React.FC<MyComponentProps> = ({ title }) => {
 
 GPT Home uses several design patterns:
 
+### Thread-Safe Activity Signaling
+
+The display manager uses a **flag-based pattern** for thread-to-async communication. This is the recommended approach when synchronous code (audio capture threads) needs to signal async code (display render loops).
+
+```python
+# display/manager.py
+import threading
+
+_activity_pending = threading.Event()
+
+def signal_activity() -> None:
+    """Thread-safe. Called from any context to signal user activity."""
+    _activity_pending.set()
+
+def check_and_clear_activity() -> bool:
+    """Called from async loops to check and clear the flag."""
+    if _activity_pending.is_set():
+        _activity_pending.clear()
+        return True
+    return False
+```
+
+**Usage in render loops:**
+```python
+async def _screensaver_loop(self) -> None:
+    while self._screensaver_active:
+        if check_and_clear_activity():
+            await self._deactivate_screensaver()
+            break
+        # ... render frame
+```
+
+**Why this pattern:**
+- `threading.Event` is thread-safe by design
+- No need to manage event loop references across threads
+- Async loops check the flag on each iteration (fast polling)
+- Avoids `call_soon_threadsafe()` complexity and race conditions
+
 ### Singleton (Agent Instance)
 
 ```python
@@ -564,29 +603,33 @@ test: add tests for calendar tool
 
 **Agent not responding after wake word:**
 
-1. Check if audio is reaching the VAD threshold in logs:
+1. Check VAD threshold in logs:
    ```
-   Audio below speech threshold: -62.8 dB < -50.0 dB, skipping API call
+   [VAD] Peak: -52.3 dB, threshold: -50.0 dB, has_speech: False
    ```
-   
-2. If you see the above message, your mic gain is too low or VAD threshold is too high:
-   - Go to Settings → Hardware → Microphone Input
-   - Increase **Mic Gain** (try 70-80%)
-   - Lower **Voice Detection Threshold** (try -55 or -60 dB)
+   If `has_speech: False`, audio is being rejected before reaching STT.
 
-3. Verify microphone is working:
+2. Check if speech is being detected during capture:
+   ```
+   [LISTEN] Captured 50 chunks, energy=44, speech_detected=False, silent_after_speech=0
+   ```
+   If `speech_detected` stays `False`, the mic gain is too low.
+
+3. Fix options:
+   - **Settings → Audio → Mic Gain**: Increase to 50-80%
+   - **Settings → Audio → Voice Detection Threshold**: Lower to -55 or -60 dB
+   - **Settings → Audio → Pause Threshold**: Increase to 1.5-2.0s if being cut off mid-sentence
+
+4. Verify microphone is working:
    ```bash
-   # List capture devices
-   arecord -l
-   
-   # Test recording (Ctrl+C to stop)
-   arecord -D plughw:2,0 -f cd test.wav
+   arecord -l                              # List capture devices
+   arecord -D plughw:2,0 -f cd test.wav   # Test recording
    ```
 
-4. Enable debug logging for more detail:
-   ```python
-   import logging
-   logging.basicConfig(level=logging.DEBUG)
+5. Check debug audio file:
+   ```bash
+   docker cp gpt-home-backend-1:/tmp/debug_audio.wav ./debug_audio.wav
+   aplay debug_audio.wav  # Listen to what was captured
    ```
 
 **Database connection issues:**
@@ -606,10 +649,10 @@ print([t.name for t in tools])
 ### Logging
 
 ```python
-from common import logger
+from src.common import logger
 
 logger.info("Information message")
-logger.success("Success message")  # Custom level
+logger.success("Success message")
 logger.error("Error message")
 logger.debug("Debug message")
 ```

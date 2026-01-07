@@ -452,19 +452,19 @@ GPT Home uses a microservices architecture with Docker Compose. Each service run
 |---------|---------|-----------|
 | `db` | PostgreSQL + pgvector for memory storage | `gpt-home-db-1` |
 | `nginx` | Reverse proxy routing | `gpt-home-nginx-1` |
-| `app` | Voice assistant + FastAPI backend | `gpt-home-app-1` |
-| `web` | React frontend (production) | `gpt-home-web-1` |
+| `backend` | Voice assistant + FastAPI backend | `gpt-home-backend-1` |
+| `frontend` | React frontend (production) | `gpt-home-frontend-1` |
 | `spotifyd` | Spotify Connect + Avahi mDNS | `gpt-home-spotifyd-1` |
 
 ### Service Management
 
 ```bash
 # View container logs
-docker-compose logs -f app
+docker-compose logs -f backend
 docker-compose logs -f spotifyd
 
 # Restart individual services
-docker-compose restart app
+docker-compose restart backend
 docker-compose restart spotifyd
 
 # Check container status
@@ -601,7 +601,7 @@ The docker-compose.yml is already configured for KMS/DRM:
 
 ```yaml
 services:
-  app:
+  backend:
     environment:
       SDL_VIDEODRIVER: kmsdrm
       SDL_KMSDRM_REQUIRE_DRM_MASTER: "0"
@@ -702,7 +702,7 @@ sudo tvservice -p
 6. **For Docker**, ensure the container has device access:
 ```yaml
 # docker-compose.yml
-app:
+backend:
   privileged: true
   # or explicitly:
   devices:
@@ -750,11 +750,11 @@ speaker-test -t sine -f 440 -c 2
    - The container must be restarted after changing audio devices in the web UI
    - Check current ALSA config:
    ```bash
-   docker exec gpt-home-app-1 cat /etc/asound.conf
+   docker exec gpt-home-backend-1 cat /etc/asound.conf
    ```
    - Restart the container:
    ```bash
-   docker compose restart app
+   docker compose restart backend
    ```
 
 5. **HDMI audio not working:**
@@ -805,7 +805,7 @@ lsusb -v  # Look for power warnings
    arecord -l
    
    # Check container logs for device selection
-   docker logs gpt-home-app-1 2>&1 | grep -i "microphone\|AudioCapture"
+   docker logs gpt-home-backend-1 2>&1 | grep -i "microphone\|AudioCapture"
    ```
    
    Look for messages like:
@@ -832,7 +832,7 @@ lsusb -v  # Look for power warnings
    fuser -v /dev/snd/*
    
    # Restart the container to release audio devices
-   docker compose restart app
+   docker compose restart backend
    ```
 
 ---

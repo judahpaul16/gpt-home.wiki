@@ -121,7 +121,10 @@ Located at `src/settings.json`, this file contains runtime configuration editabl
   "max_tokens": 1024,
   "temperature": 0.7,
   "custom_instructions": "",
-  "speechEngine": "litellm",
+  "ttsEngine": "litellm",
+  "ttsVoice": "alloy",
+  "sttEngine": "litellm",
+  "sttLanguage": "en",
   "dark_mode": true,
   "sayHeard": false,
   "display_mode": "smart",
@@ -130,7 +133,11 @@ Located at `src/settings.json`, this file contains runtime configuration editabl
   "screensaver_enabled": true,
   "screensaver_timeout": 300,
   "screensaver_style": "starfield",
-  "vadThresholdDb": -35.0
+  "vadThresholdDb": -50.0,
+  "micGain": 18,
+  "pauseThreshold": 1.2,
+  "phraseTimeLimit": 15,
+  "nonSpeakingDuration": 0.8
 }
 ```
 
@@ -148,7 +155,10 @@ Located at `src/settings.json`, this file contains runtime configuration editabl
 | `max_tokens` | int | `1024` | Maximum response length |
 | `keyword` | string | `computer` | Wake word to trigger assistant |
 | `sayHeard` | bool | `false` | Speak "Heard: ..." confirmation |
-| `speechEngine` | string | `"litellm"` | Speech engine: `pyttsx3`, `gtts`, or `litellm` |
+| `ttsEngine` | string | `"litellm"` | Text-to-speech engine: `pyttsx3`, `gtts`, or `litellm` |
+| `ttsVoice` | string | `"alloy"` | TTS voice (OpenAI: `alloy`, `echo`, `fable`, `onyx`, `nova`, `shimmer`) |
+| `sttEngine` | string | `"litellm"` | Speech-to-text engine: `google` or `litellm` |
+| `sttLanguage` | string | `"en"` | STT language code (e.g., `en`, `es`, `fr`, `de`, `ja`, `zh`) |
 | `custom_instructions` | string | `""` | Additional system prompt text |
 | `dark_mode` | bool | `true` | Web interface dark mode |
 | `display_mode` | string | `"smart"` | Display mode: `smart`, `clock`, `weather`, `gallery`, `waveform`, or `off` (full displays only) |
@@ -161,37 +171,59 @@ Located at `src/settings.json`, this file contains runtime configuration editabl
 
 ### Audio Input Settings
 
-The web interface provides controls for microphone input:
+| Setting | Type | Default | Description |
+|---------|------|---------|-------------|
+| `micGain` | int | `18` | Hardware capture volume (0-100%). Controlled via ALSA mixer. |
+| `vadThresholdDb` | float | `-50.0` | VAD threshold in dB. Audio below this level is ignored. |
+| `pauseThreshold` | float | `1.2` | Seconds of silence to mark end of phrase. |
+| `phraseTimeLimit` | int | `15` | Maximum seconds to listen for a single phrase. |
+| `nonSpeakingDuration` | float | `0.8` | Minimum seconds of non-speaking audio before phrase considered complete. |
 
-- **Mic Gain**: Hardware capture volume (0-100%). Increase if your speech is too quiet (showing below -50 dB in logs). Controlled via ALSA mixer.
-- **Voice Detection Threshold**: Software VAD threshold (-80 to 0 dB). Audio below this level is ignored and not sent to STT. Adjust based on your environment's noise floor.
+The web interface provides controls for microphone input under **Settings → Audio**:
 
-**Tip**: If speech isn't being detected, check the logs for messages like `Audio below speech threshold: -62.8 dB < -50.0 dB`. Either increase mic gain or lower the VAD threshold.
+- **Mic Gain**: Increase if your speech is too quiet (showing below -50 dB in logs).
+- **Voice Detection Threshold**: Lower for quiet environments, raise for noisy environments.
+- **Pause Threshold**: Increase if the assistant cuts you off mid-sentence.
+
+**Tip**: If speech isn't being detected, check the logs for `[VAD] Peak: -XX.X dB`. Either increase mic gain or lower the VAD threshold.
 
 ---
 
 ## Speech Engine Configuration
 
-GPT Home supports three speech engines for text-to-speech (TTS) and speech-to-text (STT):
+GPT Home supports separate configuration for text-to-speech (TTS) and speech-to-text (STT) engines.
 
-### Available Engines
+### TTS Engines
 
-| Engine | TTS | STT | Requirements | Notes |
-|--------|-----|-----|--------------|-------|
-| `pyttsx3` | ✓ Offline | ✗ (uses Google) | None | Default, works offline |
-| `gtts` | ✓ Online | ✗ (uses Google) | Internet | Google TTS, better quality |
-| `litellm` | ✓ API-based | ✓ API-based | Compatible API key | Best quality, uses your LLM provider |
+| Engine | Type | Requirements | Notes |
+|--------|------|--------------|-------|
+| `pyttsx3` | Offline | None | Default, works without internet |
+| `gtts` | Online | Internet | Google TTS, better quality |
+| `litellm` | API-based | Compatible API key | Best quality, configurable voices |
+
+### STT Engines
+
+| Engine | Type | Requirements | Notes |
+|--------|------|--------------|-------|
+| `google` | Online | Internet | Free, no API key required |
+| `litellm` | API-based | Compatible API key | Uses Whisper or provider's STT |
 
 ### LiteLLM Speech Provider Support
 
-When `speechEngine` is set to `litellm`, the system automatically detects your provider from the API key:
+The system automatically detects your provider from the API key:
 
-| Provider | TTS Model | STT Model | Auto-detected Key Pattern |
-|----------|-----------|-----------|---------------------------|
-| OpenAI | `openai/tts-1` | `openai/whisper-1` | `sk-...` |
-| Google/Gemini | `gemini/gemini-2.5-flash-preview-tts` | `gemini/gemini-1.5-flash` | `AIza...` |
-| Groq | ✗ Not available | `groq/whisper-large-v3` | `gsk_...` |
-| Anthropic | ✗ Not available | ✗ Not available | `sk-ant-...` |
+| Provider | TTS Model | TTS Voices | STT Model | Key Pattern |
+|----------|-----------|------------|-----------|-------------|
+| OpenAI | `openai/tts-1` | alloy, echo, fable, onyx, nova, shimmer | `openai/whisper-1` | `sk-...` |
+| Google/Gemini | `gemini/gemini-2.5-flash-preview-tts` | en-US-Standard-A/B/C/D, en-US-Wavenet-A/B | `gemini/gemini-1.5-flash` | `AIza...` |
+| Groq | ✗ Not available | — | `groq/whisper-large-v3` | `gsk_...` |
+| Anthropic | ✗ Not available | — | ✗ Not available | `sk-ant-...` |
+
+### Supported STT Languages
+
+When using LiteLLM STT, you can configure the language for better recognition accuracy:
+
+`en` (English), `es` (Spanish), `fr` (French), `de` (German), `it` (Italian), `pt` (Portuguese), `nl` (Dutch), `ja` (Japanese), `ko` (Korean), `zh` (Chinese), `ru` (Russian), `ar` (Arabic), `hi` (Hindi), `pl` (Polish), `tr` (Turkish), `vi` (Vietnamese), `th` (Thai), `id` (Indonesian), `sv` (Swedish), `da` (Danish), `fi` (Finnish), `no` (Norwegian), `cs` (Czech), `el` (Greek), `he` (Hebrew), `uk` (Ukrainian)
 
 **Fallback Behavior:**
 - If LiteLLM TTS fails or isn't available → falls back to `pyttsx3`
@@ -201,11 +233,14 @@ When `speechEngine` is set to `litellm`, the system automatically detects your p
 
 ```json
 {
-  "speechEngine": "litellm"
+  "ttsEngine": "litellm",
+  "ttsVoice": "nova",
+  "sttEngine": "litellm",
+  "sttLanguage": "en"
 }
 ```
 
-Or via the web interface at Settings → General → Speech Engine.
+Or configure via the web interface at Settings → General Settings.
 
 ---
 
@@ -331,7 +366,7 @@ GPT Home uses Docker Compose profiles to separate development and production env
 | `prod` (default) | `docker-compose up -d` | `db`, `nginx`, `app`, `web`, `spotifyd` |
 | `dev` | `COMPOSE_PROFILES=dev docker-compose up` | `db`, `nginx`, `app`, `web-dev`, `spotifyd` |
 
-> **Note:** The `app` service runs both the voice assistant (`app.py`) and FastAPI backend (`backend.py`). The `web`/`web-dev` services only handle frontend serving.
+> **Note:** The `app` service runs a single uvicorn process where FastAPI (`backend.py`) imports and runs the voice assistant (`app.py`) as a background task. This enables direct method calls for display/waveform updates instead of HTTP. The `web`/`web-dev` services only handle frontend serving.
 
 ### Production Configuration
 
@@ -343,20 +378,20 @@ services:
     
   nginx:
     image: nginx:alpine
-    # Always runs - routes /api to app, static to web
+    # Always runs - routes /api to backend, static to frontend
     ports:
       - "80:80"
     volumes:
       - ./contrib/nginx.conf:/etc/nginx/nginx.conf:ro
 
-  web:
+  frontend:
     build:
       dockerfile: compose/web/Dockerfile
     profiles: [prod]
     expose:
-      - "8000"
+      - "80"
 
-  app:
+  backend:
     build:
       dockerfile: compose/app/Dockerfile
     profiles: [prod]
@@ -380,15 +415,14 @@ services:
 ### Development Configuration
 
 ```yaml
-  web-dev:
+  frontend-dev:
     build:
       dockerfile: compose/web/Dockerfile.dev
     profiles: [dev]
     ports:
-      - "3000:3000"  # React dev server
-      - "8000:8000"  # FastAPI
+      - "80:80"  # React dev server with hot reload
     volumes:
-      - ./src:/app/src  # Hot reload
+      - ./src/frontend:/app  # Hot reload
     environment:
       CHOKIDAR_USEPOLLING: "true"
 ```

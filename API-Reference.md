@@ -459,6 +459,7 @@ Set the display mode.
 - **Real-time user speech visualization:** When the user speaks, the display shows a real-time waveform visualization of their voice. Audio is captured using streaming mode from the speech recognition library, allowing amplitude data to be extracted and displayed while simultaneously being processed for speech-to-text.
 - **TTS playback visualization:** When the assistant speaks (TTS), the waveform shows the audio output amplitude.
 - **All display modes:** User speech triggers waveform visualization in SMART, CLOCK, WEATHER, GALLERY, and WAVEFORM modes. The display temporarily switches to waveform view during listening, then returns to the previous mode.
+- **Tool animation exclusion:** Waveform visualization is skipped when a context-specific tool animation is active (weather, timer, Spotify, lights, calendar, todo, etc.). These tools have their own dedicated visual displays that take precedence.
 - **SMART mode silence timeout:** In SMART mode, after 3 seconds of silence (no audio detected), the display automatically returns to clock mode. This keeps the display contextual—showing waveform only when there's actual audio activity.
 - **Flat bars when idle:** When no audio is detected, the waveform shows flat 2-pixel bars.
 - **Screensaver:** User speech activity automatically deactivates the screensaver and returns to the previous display mode.
