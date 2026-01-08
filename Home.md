@@ -60,6 +60,7 @@ gpt-home/
 │   ├── routes.py           # Action router (main agent interface)
 │   ├── actions.py          # Legacy action functions (weather, Spotify, etc.)
 │   ├── audio_capture.py    # Real-time audio capture for waveform visualization
+│   ├── audio_activity.py   # Unified audio activity detection (VAD, WebRTC)
 │   ├── settings.json       # Runtime configuration
 │   ├── agent/              # LangGraph agent implementation
 │   │   ├── core.py         # GPTHomeAgent class
@@ -74,7 +75,7 @@ gpt-home/
 │   │   ├── integration.py  # Tool context parsing for display
 │   │   └── drivers/        # Display driver implementations
 │   │       ├── kmsdrm.py   # KMS/DRM driver (full displays)
-│   │       └── i2c_oled.py # I2C text display
+│   │       └── i2c.py # I2C text display
 │   ├── memory/             # Memory management
 │   │   ├── manager.py      # MemoryManager facade
 │   │   └── store.py        # Memory store factory
@@ -94,7 +95,7 @@ gpt-home/
 ## 🔄 Request Flow
 
 ```
-User speaks "Hey GPT, what's the weather?"
+User speaks "Computer, what's the weather?"
           │
           ▼
     ┌───────────┐

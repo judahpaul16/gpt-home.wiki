@@ -456,13 +456,10 @@ Set the display mode.
 
 **Waveform Behavior:**
 
-- **Real-time user speech visualization:** When the user speaks, the display shows a real-time waveform visualization of their voice. Audio is captured using streaming mode from the speech recognition library, allowing amplitude data to be extracted and displayed while simultaneously being processed for speech-to-text.
-- **TTS playback visualization:** When the assistant speaks (TTS), the waveform shows the audio output amplitude.
-- **All display modes:** User speech triggers waveform visualization in SMART, CLOCK, WEATHER, GALLERY, and WAVEFORM modes. The display temporarily switches to waveform view during listening, then returns to the previous mode.
-- **Tool animation exclusion:** Waveform visualization is skipped when a context-specific tool animation is active (weather, timer, Spotify, lights, calendar, todo, etc.). These tools have their own dedicated visual displays that take precedence.
-- **SMART mode silence timeout:** In SMART mode, after 3 seconds of silence (no audio detected), the display automatically returns to clock mode. This keeps the display contextual—showing waveform only when there's actual audio activity.
-- **Flat bars when idle:** When no audio is detected, the waveform shows flat 2-pixel bars.
-- **Screensaver:** User speech activity automatically deactivates the screensaver and returns to the previous display mode.
+- **Real-time visualization:** Audio is captured using streaming mode, allowing amplitude data to be displayed while being processed for speech-to-text.
+- **All display modes:** Waveform visualization works in SMART, CLOCK, WEATHER, GALLERY, and WAVEFORM modes.
+- **Tool animation exclusion:** Waveform is skipped when a tool animation is active (weather, timer, Spotify, lights, etc.).
+- **Screensaver:** Audio activity automatically deactivates the screensaver.
 
 ### POST /api/display/test
 
@@ -476,7 +473,7 @@ Display a test message on the screen.
 }
 ```
 
-### POST /api/display/gallery/upload
+### POST /api/gallery/upload
 
 Upload an image to the gallery. Accepts multipart form data.
 
@@ -506,7 +503,7 @@ Field: file (image file)
 // Returns HTTP 413 Request Entity Too Large
 ```
 
-### DELETE /api/display/gallery/{filename}
+### DELETE /api/gallery/{filename}
 
 Delete an image from the gallery.
 
@@ -773,7 +770,7 @@ Get current voice activity detection (VAD) threshold.
 
 ### POST /api/audio/vad-threshold
 
-Set VAD threshold in dB. Lower values = more sensitive (picks up quieter speech), higher values = less sensitive (rejects background noise). Default is -50 dB.
+Set VAD threshold in dB. Lower values = more sensitive (picks up quieter speech), higher values = less sensitive (rejects background noise). Default is -55 dB.
 
 ```json
 // Request

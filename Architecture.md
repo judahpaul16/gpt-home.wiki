@@ -207,7 +207,7 @@ GPT Home uses a **microservices architecture** with Docker Compose profiles:
 │   while True:                                                            │
 │       1. Display "Listening" on I2C display                              │
 │       2. listen() → text via SpeechRecognition                           │
-│       3. Check for keyword ("hey gpt")                                   │
+│       3. Check for keyword ("computer")                                  │
 │       4. Extract actual query                                            │
 │       5. action_router(query) → response                                 │
 │       6. speak_with_display(response) → synchronized output              │
@@ -335,6 +335,7 @@ class AudioActivityDetector:
             DetectionStrategy.RMS: RMSDetectionStrategy(),
             DetectionStrategy.PEAK: PeakDetectionStrategy(),
             DetectionStrategy.WINDOWED_PEAK: WindowedPeakDetectionStrategy(),
+            DetectionStrategy.WEBRTC_VAD: WebRTCVADStrategy(),  # Voice detection
         }
     
     def set_strategy(self, strategy: DetectionStrategy) -> None:
@@ -390,8 +391,7 @@ class BaseAgent(ABC):
    - Returns transcribed text
 
 2. **Waveform Display Integration** (`display/manager.py`)
-   - `start_waveform()` clears screensaver immediately on any audio activity
-   - In SMART mode, microphone input skips waveform display (only TTS output shows waveform)
+   - `start_waveform()` clears screensaver and activates waveform rendering
    - `set_waveform_values()` registers activity when audio threshold exceeded
    - SMART mode's `_clock_loop` checks `_waveform_active` flag to render waveform inline
    - Waveform values sent via direct method calls (same process) at ~30fps during listening

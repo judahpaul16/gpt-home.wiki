@@ -99,7 +99,7 @@ gpt-home/
 │   │   ├── integration.py  # Tool context parsing for display
 │   │   └── drivers/        # Display driver implementations
 │   │       ├── kmsdrm.py   # KMS/DRM driver (full displays)
-│   │       └── i2c_oled.py # I2C text display
+│   │       └── i2c.py # I2C text display
 │   ├── memory/             # Memory management
 │   │   ├── __init__.py
 │   │   ├── manager.py      # MemoryManager
@@ -423,7 +423,7 @@ registry.register(
     ToolMetadata(
         name="my_tool",
         description="Does something",
-        category="custom",
+        category="productivity",
         requires_api_key=True,
         api_key_env_var="MY_API_KEY"
     )
@@ -605,7 +605,7 @@ test: add tests for calendar tool
 
 1. Check VAD threshold in logs:
    ```
-   [VAD] Peak: -52.3 dB, threshold: -50.0 dB, has_speech: False
+   [VAD] Peak: -52.3 dB, threshold: -55.0 dB, has_speech: False
    ```
    If `has_speech: False`, audio is being rejected before reaching STT.
 

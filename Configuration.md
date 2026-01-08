@@ -133,7 +133,7 @@ Located at `src/settings.json`, this file contains runtime configuration editabl
   "screensaver_enabled": true,
   "screensaver_timeout": 300,
   "screensaver_style": "starfield",
-  "vadThresholdDb": -50.0,
+  "vadThresholdDb": -55.0,
   "micGain": 18,
   "pauseThreshold": 1.2,
   "phraseTimeLimit": 15,
@@ -167,14 +167,14 @@ Located at `src/settings.json`, this file contains runtime configuration editabl
 | `screensaver_enabled` | bool | `true` | Enable screensaver to prevent display burn-in |
 | `screensaver_timeout` | int | `300` | Seconds of inactivity before screensaver activates |
 | `screensaver_style` | string | `"starfield"` | Screensaver animation: `starfield`, `matrix`, `bounce`, or `fade` |
-| `vadThresholdDb` | float | `-50.0` | Voice Activity Detection threshold in dB. Higher values (e.g., -30) = less sensitive (rejects background noise). Lower values (e.g., -60) = more sensitive (catches quiet speech). Adjustable via web UI. |
+| `vadThresholdDb` | float | `-55.0` | Voice Activity Detection threshold in dB. Higher values (e.g., -30) = less sensitive (rejects background noise). Lower values (e.g., -60) = more sensitive (catches quiet speech). Adjustable via web UI. |
 
 ### Audio Input Settings
 
 | Setting | Type | Default | Description |
 |---------|------|---------|-------------|
 | `micGain` | int | `18` | Hardware capture volume (0-100%). Controlled via ALSA mixer. |
-| `vadThresholdDb` | float | `-50.0` | VAD threshold in dB. Audio below this level is ignored. |
+| `vadThresholdDb` | float | `-55.0` | VAD threshold in dB. Audio below this level is ignored. |
 | `pauseThreshold` | float | `1.2` | Seconds of silence to mark end of phrase. |
 | `phraseTimeLimit` | int | `15` | Maximum seconds to listen for a single phrase. |
 | `nonSpeakingDuration` | float | `0.8` | Minimum seconds of non-speaking audio before phrase considered complete. |
@@ -363,10 +363,10 @@ GPT Home uses Docker Compose profiles to separate development and production env
 
 | Profile | Command | Services |
 |---------|---------|----------|
-| `prod` (default) | `docker-compose up -d` | `db`, `nginx`, `app`, `web`, `spotifyd` |
-| `dev` | `COMPOSE_PROFILES=dev docker-compose up` | `db`, `nginx`, `app`, `web-dev`, `spotifyd` |
+| `prod` (default) | `docker-compose up -d` | `db`, `nginx`, `backend`, `frontend`, `spotifyd` |
+| `dev` | `COMPOSE_PROFILES=dev docker-compose up` | `db`, `nginx`, `backend`, `frontend-dev`, `spotifyd` |
 
-> **Note:** The `app` service runs a single uvicorn process where FastAPI (`backend.py`) imports and runs the voice assistant (`app.py`) as a background task. This enables direct method calls for display/waveform updates instead of HTTP. The `web`/`web-dev` services only handle frontend serving.
+> **Note:** The `backend` service runs a single uvicorn process where FastAPI (`backend.py`) imports and runs the voice assistant (`app.py`) as a background task. This enables direct method calls for display/waveform updates instead of HTTP. The `frontend`/`frontend-dev` services only handle frontend serving.
 
 ### Production Configuration
 
@@ -542,8 +542,8 @@ curl -X POST http://gpt-home.local/api/settings \
 After configuration changes:
 
 ```bash
-# Restart app only
-docker-compose exec app supervisorctl restart app
+# Restart backend only
+docker restart gpt-home-backend-1
 
 # Restart all services
 docker-compose restart
@@ -613,13 +613,13 @@ LANGCHAIN_PROJECT=gpt-home
 
 ```bash
 # View environment variables in container
-docker-compose exec app env | grep -E 'LITELLM|MODEL|DATABASE|SPOTIFY'
+docker-compose exec backend env | grep -E 'LITELLM|MODEL|DATABASE|SPOTIFY'
 
 # View settings.json
-docker-compose exec app cat /app/src/settings.json
+docker-compose exec backend cat /app/src/settings.json
 
 # Check service status
-docker-compose exec app supervisorctl status
+docker-compose ps
 ```
 
 ### Common Issues
@@ -627,7 +627,7 @@ docker-compose exec app supervisorctl status
 **API Key Not Working:**
 ```bash
 # Verify key is loaded
-docker-compose exec app python3 -c "import os; print(os.getenv('LITELLM_API_KEY'))"
+docker-compose exec backend python3 -c "import os; print(os.getenv('LITELLM_API_KEY'))"
 ```
 
 **Database Connection Failed:**
@@ -639,7 +639,7 @@ docker-compose exec db psql -U gpt_home -d gpt_home -c "SELECT 1"
 **Settings Not Persisting:**
 ```bash
 # Ensure volume mount is correct
-docker-compose exec app ls -la /app/src/settings.json
+docker-compose exec backend ls -la /app/src/settings.json
 ```
 
 ---

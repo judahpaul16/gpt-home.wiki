@@ -499,7 +499,7 @@ registry.register(
     ToolMetadata(
         name="your_tool",
         description="Tool description",
-        category="custom",
+        category="productivity",
         requires_api_key=True,
         api_key_env_var="YOUR_API_KEY"
     )

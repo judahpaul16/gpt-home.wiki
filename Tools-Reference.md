@@ -29,11 +29,11 @@ GPT Home includes several built-in tools that the LangGraph agent can invoke to 
 
 | Tool | Category | API Key Required | Description |
 |------|----------|------------------|-------------|
-| `weather_tool` | Information | Optional | Current weather and forecasts |
-| `spotify_tool` | Media | Yes | Music playback control |
-| `lights_tool` | Smart Home | Yes | Philips Hue light control |
-| `calendar_tool` | Productivity | Yes | Calendar events and tasks |
-| `alarm_tool` | Productivity | No | Alarms and reminders |
+| `weather_tool` | information | Optional | Current weather and forecasts |
+| `spotify_tool` | entertainment | Yes | Music playback control |
+| `lights_tool` | smart_home | Yes | Philips Hue light control |
+| `calendar_tool` | productivity | Yes | Calendar events and tasks |
+| `alarm_tool` | productivity | No | Alarms and reminders |
 
 ---
 
@@ -473,7 +473,7 @@ class ToolRegistry:
 class ToolMetadata:
     name: str
     description: str
-    category: str  # "information", "media", "smart_home", "productivity"
+    category: str  # "information", "entertainment", "smart_home", "productivity"
     requires_api_key: bool = False
     api_key_env_var: Optional[str] = None
 ```
@@ -526,7 +526,7 @@ registry.register(
     ToolMetadata(
         name="my_tool",
         description="Does something useful",
-        category="custom",
+        category="productivity",
         requires_api_key=True,
         api_key_env_var="MY_API_KEY"
     )
