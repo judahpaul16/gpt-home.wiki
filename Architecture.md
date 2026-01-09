@@ -114,26 +114,26 @@ GPT Home uses a **microservices architecture** with Docker Compose profiles:
 │  │   Port 80          │       │   Spotify       │                            │
 │  │                    │       │   Connect +     │                            │
 │  │   Routes:          │       │   gpt-home.local│                            │
-│  │   /api/* → backend │    └─────────────────┘                            │
-│  │   /logs/*→ backend │                                                   │
-│  │   /* → frontend:80 │                                                   │
-│  └────────┬───────────┘                                                   │
-│           │                                                               │
-│           ├────────────────────────────────┐                              │
-│           ▼                                ▼                             │
-│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐        │
-│  │   db            │    │   backend       │    │   frontend      │        │
-│  │   (PostgreSQL)  │    │   (Voice +      │    │   (Static       │        │
-│  │                 │    │    Backend)     │    │    Frontend)    │        │
-│  │   pgvector/     │◀──│                 │    │                 │        │
-│  │   pgvector      │    │   app.py +      │    │   React build   │        │
-│  │                 │    │   backend.py    │    │   served via    │        │
-│  │   Volume:       │    │   Port 8000     │    │   nginx:alpine  │        │
-│  │   postgres-data │    │                 │    │   Port 80       │        │
-│  │                 │    │   compose/app/  │    │   compose/web/  │        │
-│  └─────────────────┘    └─────────────────┘    └─────────────────┘        │
-│                                                                           │
-└───────────────────────────────────────────────────────────────────────────┘
+│  │   /api/* → backend │       └─────────────────┘                            │
+│  │   /logs/*→ backend │                                                      │
+│  │   /* → frontend:80 │                                                      │
+│  └────────┬───────────┘                                                      │
+│           │                                                                  │
+│           ├────────────────────────────────┐                                 │
+│           ▼                                ▼                                │
+│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐           │
+│  │   db            │    │   backend       │    │   frontend      │           │
+│  │   (PostgreSQL)  │    │   (Voice +      │    │   (Static       │           │
+│  │                 │    │    Backend)     │    │    Frontend)    │           │
+│  │   pgvector/     │◀──│                 │    │                 │            │
+│  │   pgvector      │    │   app.py +      │    │   React build   │           │
+│  │                 │    │   backend.py    │    │   served via    │           │
+│  │   Volume:       │    │   Port 8000     │    │   nginx:alpine  │           │
+│  │   postgres-data │    │                 │    │   Port 80       │           │
+│  │                 │    │   compose/app/  │    │   compose/web/  │           │
+│  └─────────────────┘    └─────────────────┘    └─────────────────┘           │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### Development Profile (`COMPOSE_PROFILES=dev`)
@@ -216,7 +216,7 @@ GPT Home uses a **microservices architecture** with Docker Compose profiles:
                                      │
                     ┌────────────────┼────────────────┐
                     │                │                │
-                    ▼                ▼                ▼
+                    ▼               ▼                ▼
           ┌─────────────┐  ┌─────────────┐  ┌─────────────────┐
           │   listen()  │  │   speak()   │  │  action_router  │
           │             │  │             │  │                 │
@@ -225,9 +225,9 @@ GPT Home uses a **microservices architecture** with Docker Compose profiles:
           │ Google STT  │  │ → Speaker   │  │                 │
           └─────────────┘  └─────────────┘  └────────┬────────┘
                                                      │
-                              ┌───────────────────────┤
-                              │                       │
-                              ▼                       ▼
+                              ┌──────────────────────┤
+                              │                      │
+                              ▼                     ▼
                     ┌─────────────────┐     ┌─────────────────┐
                     │  Tool Selection │     │ Memory Search   │
                     │                 │     │                 │
@@ -238,7 +238,7 @@ GPT Home uses a **microservices architecture** with Docker Compose profiles:
                              │
            ┌─────────────────┼─────────────────┐
            │                 │                 │
-           ▼                 ▼                 ▼
+           ▼                ▼                 ▼
      ┌──────────┐     ┌──────────┐     ┌──────────┐
      │ Weather  │     │ Spotify  │     │ Calendar │
      │          │     │          │     │          │
