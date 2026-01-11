@@ -925,10 +925,6 @@ ws.onmessage = (event) => {
 
 ## System Control Endpoints
 
-### POST /get-local-ip
-
-Get the host's LAN IP address. This endpoint queries the host-networked `spotifyd` container via `docker exec gpt-home-spotifyd-1 hostname -I` to retrieve the actual LAN IP (e.g., `192.168.x.x`), rather than a Docker internal address. Falls back to `gpt-home.local` if the query fails.
-
 ```json
 // Response
 {

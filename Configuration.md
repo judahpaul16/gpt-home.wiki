@@ -56,10 +56,8 @@ The `.env` file in the project root contains sensitive configuration:
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `SPOTIFY_CLIENT_ID` | For Spotify | Spotify app client ID |
-| `SPOTIFY_CLIENT_SECRET` | For Spotify | Spotify app client secret |
-| `SPOTIFY_USERNAME` | Optional | Spotify account username (for Spotify Connect) |
-| `SPOTIFY_PASSWORD` | Optional | Spotify account password (for Spotify Connect) |
+| `SPOTIFY_CLIENT_ID` | For Spotify | Spotify app client ID (for search API) |
+| `SPOTIFY_CLIENT_SECRET` | For Spotify | Spotify app client secret (for search API) |
 | `OPEN_WEATHER_API_KEY` | Optional | OpenWeatherMap API key |
 | `DEFAULT_LOCATION` | Optional | Fallback location for weather |
 | `PHILIPS_HUE_BRIDGE_IP` | For Hue | Philips Hue bridge IP address |
@@ -363,8 +361,8 @@ GPT Home uses Docker Compose profiles to separate development and production env
 
 | Profile | Command | Services |
 |---------|---------|----------|
-| `prod` (default) | `docker-compose up -d` | `db`, `nginx`, `backend`, `frontend`, `spotifyd` |
-| `dev` | `COMPOSE_PROFILES=dev docker-compose up` | `db`, `nginx`, `backend`, `frontend-dev`, `spotifyd` |
+| `prod` (default) | `docker-compose up -d` | `db`, `nginx`, `backend`, `frontend`, `spotify` |
+| `dev` | `COMPOSE_PROFILES=dev docker-compose up` | `db`, `nginx`, `backend`, `frontend-dev`, `spotify` |
 
 > **Note:** The `backend` service runs a single uvicorn process where FastAPI (`backend.py`) imports and runs the voice assistant (`app.py`) as a background task. This enables direct method calls for display/waveform updates instead of HTTP. The `frontend`/`frontend-dev` services only handle frontend serving.
 
@@ -455,15 +453,23 @@ The nginx reverse proxy (`contrib/nginx.conf`) includes SSE-optimized settings:
 ### Spotify Setup
 
 1. Create app at [Spotify Developer Dashboard](https://developer.spotify.com/dashboard)
-2. Configure via web interface or `.env`:
+2. **Add Redirect URI** in your Spotify app settings:
+   ```
+   https://gpt-home.judahpaul.com/spotify/callback
+   ```
+3. Add credentials via the web interface's Integrations page (recommended) or `.env`:
 
 ```bash
 SPOTIFY_CLIENT_ID=your-client-id
 SPOTIFY_CLIENT_SECRET=your-client-secret
-# Optional: for Spotify Connect device visibility
-SPOTIFY_USERNAME=your-spotify-username
-SPOTIFY_PASSWORD=your-spotify-password
 ```
+
+4. **Authorization**:
+   - Click the **"Authorize"** button in the web interface
+   - Log in to Spotify and grant permissions
+   - The device receives tokens automatically via the OAuth broker
+
+> **How it works**: GPT Home uses an OAuth broker at `gpt-home.judahpaul.com` to handle the OAuth callback (required because Spotify needs HTTPS redirect URIs). The broker only holds credentials temporarily during authorization, then the device refreshes tokens directly with Spotify. spotifyd handles audio playback via Spotify Connect.
 
 ### Philips Hue Setup
 
@@ -583,8 +589,6 @@ EMBEDDING_DIMS=1536
 # Spotify
 SPOTIFY_CLIENT_ID=your-client-id
 SPOTIFY_CLIENT_SECRET=your-client-secret
-SPOTIFY_USERNAME=your-username
-SPOTIFY_PASSWORD=your-password
 
 # Weather
 OPEN_WEATHER_API_KEY=your-key

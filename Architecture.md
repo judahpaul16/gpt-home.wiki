@@ -108,7 +108,7 @@ GPT Home uses a **microservices architecture** with Docker Compose profiles:
 ├──────────────────────────────────────────────────────────────────────────────┤
 │                                                                              │
 │  ┌────────────────────┐       ┌─────────────────┐                            │
-│  │   nginx            │       │   spotifyd      │  ◀── network_mode: host    │
+│  │   nginx            │       │   spotify       │  ◀── network_mode: host    │
 │  │   (Reverse         │       │   + Avahi       │      (for mDNS discovery)  │
 │  │    Proxy)          │       │                 │                            │
 │  │   Port 80          │       │   Spotify       │                            │
@@ -144,7 +144,7 @@ GPT Home uses a **microservices architecture** with Docker Compose profiles:
 ├───────────────────────────────────────────────────────────────────────────┤
 │                                                                           │
 │  ┌────────────────────┐       ┌─────────────────┐                         │
-│  │   nginx            │       │   spotifyd      │ ◀── network_mode: host  │
+│  │   nginx            │       │   spotify       │ ◀── network_mode: host  │
 │  │   (Reverse         │       │   + Avahi       │     (for mDNS discovery)│
 │  │    Proxy)          │       │                 │                         │
 │  │   Port 80          │       └─────────────────┘                         │
@@ -190,7 +190,7 @@ GPT Home uses a **microservices architecture** with Docker Compose profiles:
 | `/api/*` | `backend:8000` | API endpoints (display, audio, dark-mode) |
 | `/logs/stream` | `backend:8000` | SSE event log streaming |
 | `/logs`, `/chat` | `backend:8000` | Backend API endpoints |
-| `/get-local-ip`, `/gptRestart`, `/spotifyRestart` | `backend:8000` | System control endpoints |
+| `/gptRestart`, `/spotifyRestart` | `backend:8000` | System control endpoints |
 | `/spotify-control` | `backend:8000` | Spotify playback control |
 | `/connect-service`, `/disconnect-service` | `backend:8000` | Service management |
 | `/health` | Static 200 OK | Nginx healthcheck |

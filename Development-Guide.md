@@ -67,9 +67,8 @@ gpt-home/
 │   ├── web/
 │   │   ├── Dockerfile      # Production: multi-stage React build → nginx
 │   │   └── Dockerfile.dev  # Development: React dev server (hot reload)
-│   └── spotifyd/
-│       ├── Dockerfile      # Spotify Connect + Avahi
-│       └── entrypoint.sh
+│   └── spotify/
+│       └── Dockerfile      # Spotify Connect + Avahi
 ├── contrib/
 │   ├── setup.sh            # Automated Pi setup script
 │   ├── nginx.conf          # Nginx reverse proxy config
@@ -129,8 +128,8 @@ GPT Home uses [Docker Compose profiles](https://docs.docker.com/compose/profiles
 
 | Profile | Services Started | Use Case |
 |---------|------------------|----------|
-| `prod` (default) | `db`, `nginx`, `backend`, `frontend`, `spotifyd` | Production deployment |
-| `dev` | `db`, `nginx`, `backend`, `frontend-dev`, `spotifyd` | Local development with React hot reload |
+| `prod` (default) | `db`, `nginx`, `backend`, `frontend`, `spotify` | Production deployment |
+| `dev` | `db`, `nginx`, `backend`, `frontend-dev`, `spotify` | Local development with React hot reload |
 
 > **Note:** 
 > - The `backend` service runs a single uvicorn process that starts FastAPI (`backend.py`) which imports and runs the voice assistant (`app.py`) as a background task. This allows direct method calls between components instead of HTTP.
@@ -260,7 +259,7 @@ docker-compose ps
 
 # View service logs
 docker-compose logs -f backend
-docker-compose logs -f spotifyd
+docker-compose logs -f spotify
 
 # Test agent directly
 docker-compose exec backend /env/bin/python -c "

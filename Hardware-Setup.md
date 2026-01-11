@@ -91,7 +91,7 @@ Full displays support all display modes and animations:
 - **Waveform** - Audio visualization (standalone mode)
 - **Off** - Display disabled
 
-**Host IP Display:** All display modes show the host IP address in the top-left corner. This is the Raspberry Pi's LAN IP (e.g., `192.168.x.x`), not a Docker internal address, allowing easy access to the web interface at `http://<displayed-ip>/settings`. The IP is obtained by querying the host-networked `spotifyd` container via `hostname -I`, which returns the actual network interface addresses.
+**Host IP Display:** All display modes show the host IP address in the top-left corner. This is the Raspberry Pi's LAN IP (e.g., `192.168.x.x`), not a Docker internal address, allowing easy access to the web interface at `http://<displayed-ip>/settings`. The IP is obtained via `hostname -I.
 
 ### Simple Text Displays (I2C)
 
@@ -106,7 +106,7 @@ Full displays support all display modes and animations:
 - Displaying status messages (Listening, Thinking, etc.)
 - Showing host IP address and CPU temperature in the header
 
-**Host IP Display:** The I2C display shows the host IP address in the top-left corner of the header. This is the Raspberry Pi's LAN IP (e.g., `192.168.x.x`), not a Docker internal address, allowing easy access to the web interface at `http://<displayed-ip>/settings`. The IP is obtained by querying the host-networked `spotifyd` container via `hostname -I`.
+**Host IP Display:** The I2C display shows the host IP address in the top-left corner of the header. This is the Raspberry Pi's LAN IP (e.g., `192.168.x.x`), not a Docker internal address, allowing easy access to the web interface at `http://<displayed-ip>/settings`. The IP is obtained via `hostname -I`.
 
 This separation exists because the small monochrome I2C display screens are not suitable for complex graphics and animations. If you want the full display experience with modes and animations, use a TFT LCD or HDMI display.
 
@@ -370,7 +370,11 @@ amixer sset Capture 80%
 
 ## Spotifyd Configuration
 
-Spotifyd runs as a daemon for Spotify Connect. Configuration is at `/root/.config/spotifyd/spotifyd.conf`:
+Spotifyd runs as a Spotify Connect audio endpoint and zeroconf authentication server. The system uses two authentication flows:
+- **Zeroconf** (via spotifyd): For user authentication - select "GPT Home" in Spotify app
+- **Client Credentials** (via backend): For search API access
+
+Configuration is at `/root/.config/spotifyd/spotifyd.conf`:
 
 ```ini
 [global]
@@ -380,12 +384,37 @@ bitrate = 320
 cache_path = "/root/.spotifyd/cache"
 disable_discovery = false
 zeroconf_port = 1234
-use_mpris = true
-
-# Optional: credentials for Spotify Connect (set via web interface)
-# username = "your-spotify-username"
-# password = "your-spotify-password"
+use_mpris = false
+initial_volume = 90
+volume_controller = "softvol"
+autoplay = true
+enable_volume_normalisation = false
+device_type = "computer"  # Does not require Spotify Premium
 ```
+
+### Architecture
+
+The Spotify integration uses a hybrid approach:
+
+1. **Authentication**: Spotifyd runs a zeroconf server on port 1234
+   - User selects "GPT Home" in Spotify app
+   - Spotifyd receives auth blob and saves to `/root/.spotifyd/cache/zeroconf/credentials.json`
+   - Backend reads and persists credentials to database
+
+2. **Playback Control**: Backend uses librespot-python
+   - Direct playback control via stored credentials
+   - No Spotify Web API token refresh needed
+   - Works with or without Premium
+
+3. **Search**: Backend uses Client Credentials flow
+   - Search requires CLIENT_ID and CLIENT_SECRET
+   - Independent of user authentication
+
+This architecture provides:
+- No OAuth redirect complexity
+- Credentials persist across restarts (stored in database)
+- Works on headless devices
+- No Premium requirement
 
 ---
 
@@ -454,18 +483,18 @@ GPT Home uses a microservices architecture with Docker Compose. Each service run
 | `nginx` | Reverse proxy routing | `gpt-home-nginx-1` |
 | `backend` | Voice assistant + FastAPI backend | `gpt-home-backend-1` |
 | `frontend` | React frontend (production) | `gpt-home-frontend-1` |
-| `spotifyd` | Spotify Connect + Avahi mDNS | `gpt-home-spotifyd-1` |
+| `spotify` | Spotify Connect + Avahi mDNS | `gpt-home-spotify-1` |
 
 ### Service Management
 
 ```bash
 # View container logs
 docker-compose logs -f backend
-docker-compose logs -f spotifyd
+docker-compose logs -f spotify
 
 # Restart individual services
 docker-compose restart backend
-docker-compose restart spotifyd
+docker-compose restart spotify
 
 # Check container status
 docker-compose ps
