@@ -30,7 +30,7 @@ cp .env.example .env
 nano .env
 
 # Start development environment
-COMPOSE_PROFILES=dev docker-compose up
+COMPOSE_PROFILES=dev docker compose up
 
 # Access:
 # - Web Interface: http://localhost (nginx routes to web-dev)
@@ -46,10 +46,10 @@ For testing the production build locally:
 
 ```bash
 # Production is default (or explicitly set)
-docker-compose up -d
-# or: COMPOSE_PROFILES=prod docker-compose up -d
+docker compose up -d
+# or: COMPOSE_PROFILES=prod docker compose up -d
 
-docker-compose logs -f
+docker compose logs -f
 ```
 
 ---
@@ -93,12 +93,25 @@ gpt-home/
 │   │   ├── base.py         # BaseDisplay class and DisplayMode enum
 │   │   ├── detection.py    # Auto-detect connected displays
 │   │   ├── factory.py      # Display factory pattern
-│   │   ├── manager.py      # DisplayManager singleton
+│   │   ├── manager.py      # DisplayManager singleton (core logic)
 │   │   ├── animations.py   # Animation utilities
 │   │   ├── integration.py  # Tool context parsing for display
+│   │   ├── palette.py      # Color palette, ScrollingText, easing
+│   │   ├── renderers.py    # Shared rendering utilities
+│   │   ├── spotify.py      # Spotify now playing display loop
+│   │   ├── weather.py      # Weather rendering + data fetching
+│   │   ├── multi.py        # Multi-display support with mirroring
+│   │   ├── modes/          # Display mode implementations
+│   │   │   ├── __init__.py
+│   │   │   ├── clock.py    # Clock mode loop
+│   │   │   ├── gallery.py  # Gallery mode loop
+│   │   │   ├── waveform.py # Waveform mode loop
+│   │   │   ├── weather.py  # Weather mode loop
+│   │   │   └── screensaver.py # Screensaver implementations
 │   │   └── drivers/        # Display driver implementations
-│   │       ├── kmsdrm.py   # KMS/DRM driver (full displays)
-│   │       └── i2c.py # I2C text display
+│   │       ├── kmsdrm.py   # KMS/DRM driver (HDMI displays)
+│   │       ├── fbdev.py    # Framebuffer driver (SPI TFT displays)
+│   │       └── i2c.py      # I2C text display
 │   ├── memory/             # Memory management
 │   │   ├── __init__.py
 │   │   ├── manager.py      # MemoryManager
@@ -111,6 +124,12 @@ gpt-home/
 │   │   ├── lights.py
 │   │   ├── calendar.py
 │   │   └── alarm.py
+│   ├── waveform/           # Waveform visualization system
+│   │   ├── __init__.py
+│   │   ├── interfaces.py   # WaveformObserver, RenderStrategy ABCs
+│   │   ├── mediator.py     # WaveformMediator singleton
+│   │   ├── strategies.py   # VoiceGated, AlwaysOn, I2CDisplay strategies
+│   │   └── observers.py    # FullDisplay and I2C observers
 │   └── frontend/           # React web interface
 │       ├── package.json
 │       ├── src/
@@ -139,16 +158,16 @@ GPT Home uses [Docker Compose profiles](https://docs.docker.com/compose/profiles
 
 ```bash
 # Development
-COMPOSE_PROFILES=dev docker-compose up
+COMPOSE_PROFILES=dev docker compose up
 
 # Production (default)
-docker-compose up -d
+docker compose up -d
 
 # Build specific profile
-docker-compose build
+docker compose build
 
 # View logs
-docker-compose logs -f backend
+docker compose logs -f backend
 ```
 
 ---
@@ -214,55 +233,55 @@ python app.py
 
 ```bash
 # Build for local architecture
-docker-compose build
+docker compose build
 
 # Build for Raspberry Pi (ARM64)
 docker buildx build --platform linux/arm64 -t judahpaul/gpt-home:latest .
 
 # Build with no cache
-docker-compose build --no-cache
+docker compose build --no-cache
 ```
 
 ### Development with Docker
 
 ```bash
 # Start services
-docker-compose up -d
+docker compose up -d
 
 # View logs
-docker-compose logs -f backend
+docker compose logs -f backend
 
 # Execute commands in container
-docker-compose exec backend bash
+docker compose exec backend bash
 
 # Restart after code changes
-docker-compose restart backend
+docker compose restart backend
 
 # Stop all services
-docker-compose down
+docker compose down
 
 # Stop and remove volumes
-docker-compose down -v
+docker compose down -v
 ```
 
 ### Debugging in Container
 
 ```bash
 # Shell access
-docker-compose exec backend bash
+docker compose exec backend bash
 
 # Python REPL
-docker-compose exec backend /env/bin/python
+docker compose exec backend /env/bin/python
 
 # Check container status
-docker-compose ps
+docker compose ps
 
 # View service logs
-docker-compose logs -f backend
-docker-compose logs -f spotify
+docker compose logs -f backend
+docker compose logs -f spotify
 
 # Test agent directly
-docker-compose exec backend /env/bin/python -c "
+docker compose exec backend /env/bin/python -c "
 import asyncio
 from routes import action_router
 
@@ -634,7 +653,7 @@ test: add tests for calendar tool
 **Database connection issues:**
 ```bash
 # Test connection
-docker-compose exec db psql -U gpt_home -d gpt_home -c "SELECT 1"
+docker compose exec db psql -U gpt_home -d gpt_home -c "SELECT 1"
 ```
 
 **Tool not being selected:**

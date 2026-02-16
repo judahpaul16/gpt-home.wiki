@@ -456,8 +456,10 @@ Set the display mode.
 
 **Waveform Behavior:**
 
-- **Real-time visualization:** Audio is captured using streaming mode, allowing amplitude data to be displayed while being processed for speech-to-text.
-- **All display modes:** Waveform visualization works in SMART, CLOCK, WEATHER, GALLERY, and WAVEFORM modes.
+- **Architecture:** Uses `WaveformMediator` as single source of truth with Observer pattern for display updates.
+- **SMART mode:** Voice-gated - only shows waveform when WebRTC VAD detects speech.
+- **WAVEFORM mode:** Always shows audio visualization regardless of voice detection.
+- **I2C display:** Always shows waveform with flat bars when silent (hidden during Spotify playback).
 - **Tool animation exclusion:** Waveform is skipped when a tool animation is active (weather, timer, Spotify, lights, etc.).
 - **Screensaver:** Audio activity automatically deactivates the screensaver.
 

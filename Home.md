@@ -86,6 +86,10 @@ gpt-home/
 │   │   ├── lights.py       # Philips Hue control
 │   │   ├── calendar.py     # CalDAV calendar/tasks
 │   │   └── alarm.py        # Alarms and reminders
+│   ├── waveform/           # Waveform visualization (Mediator/Observer pattern)
+│   │   ├── mediator.py     # WaveformMediator singleton
+│   │   ├── strategies.py   # Rendering strategies (voice-gated, always-on)
+│   │   └── observers.py    # Display observers
 │   └── frontend/           # React web interface
 ├── docker-compose.yml      # Service orchestration
 ├── Dockerfile              # Container build
@@ -142,12 +146,12 @@ User speaks "Computer, what's the weather?"
 
 3. **Run with Docker**
    ```bash
-   docker-compose up -d
+   docker compose up -d
    ```
 
 4. **View logs**
    ```bash
-   docker-compose logs -f app
+   docker compose logs -f app
    ```
 
 See the [Development Guide](Development-Guide) for detailed local development instructions.

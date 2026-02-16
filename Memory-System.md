@@ -482,7 +482,7 @@ When PostgreSQL is unavailable, the system falls back to in-memory storage:
 Connect to PostgreSQL:
 
 ```bash
-docker-compose exec db psql -U gpt_home -d gpt_home
+docker compose exec db psql -U gpt_home -d gpt_home
 ```
 
 Query memories:

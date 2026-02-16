@@ -390,11 +390,12 @@ class BaseAgent(ABC):
    - Uses LiteLLM (Whisper) or Google Speech Recognition for STT
    - Returns transcribed text
 
-2. **Waveform Display Integration** (`display/manager.py`)
-   - `start_waveform()` clears screensaver and activates waveform rendering
-   - `set_waveform_values()` registers activity when audio threshold exceeded
-   - SMART mode's `_clock_loop` checks `_waveform_active` flag to render waveform inline
-   - Waveform values sent via direct method calls (same process) at ~30fps during listening
+2. **Waveform Display Integration** (`waveform/`, `display/manager.py`)
+   - `WaveformMediator` is the single source of truth for waveform data
+   - `FullDisplayWaveformObserver` and `I2CDisplayWaveformObserver` subscribe to updates
+   - Strategies control rendering behavior: `VoiceGatedStrategy` (SMART mode), `AlwaysOnStrategy` (WAVEFORM mode), `I2CDisplayStrategy`
+   - SMART mode shows waveform only when voice detected; WAVEFORM mode always shows audio
+   - I2C display always shows waveform with flat bars when silent (except during Spotify)
 
 3. **Keyword Detection** (`app.py`)
    - Checks if "computer" (configurable) is in text

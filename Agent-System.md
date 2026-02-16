@@ -235,11 +235,23 @@ def _build_system_prompt(self, state: AgentState) -> list:
                 for m in memories
             ])
     
+    # Build integration status from service_status kwarg
+    statuses = getattr(self, "_current_service_status", {})
+    available = [name for name, ok in statuses.items() if ok]
+    if available:
+        integrations_text = "Available integrations: " + ", ".join(available) + "."
+    else:
+        integrations_text = "No integrations are configured yet."
+
     system_content = f"""You are a helpful AI assistant for GPT Home...
 
+## Integration Status
+{integrations_text}
+
 ## Important Tool Usage Guidelines
-- When users ask about weather without specifying a location, 
-  ALWAYS call the weather tool immediately.
+- For simple greetings or general conversation, respond naturally 
+  without mentioning integrations.
+- When users ask about weather, call the weather tool immediately.
 - When users ask to play music, call the Spotify tool directly.
 - Be proactive - call tools first, ask clarifying questions 
   only if the tool fails.
@@ -267,10 +279,14 @@ async def invoke(self, text: str, user_id: str = "default",
     """Process user input and return response."""
     await self.initialize()
     
+    # Service statuses are stored for system prompt injection
+    # (not appended to user message, to avoid polluting simple queries)
+    self._current_service_status = kwargs.get("service_status", {})
+    
     config: RunnableConfig = {
         "configurable": {
-            "thread_id": thread_id,  # For checkpoint persistence
-            "user_id": user_id,      # For memory namespacing
+            "thread_id": thread_id,
+            "user_id": user_id,
         }
     }
     

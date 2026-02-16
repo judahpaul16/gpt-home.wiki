@@ -35,7 +35,7 @@ The `.env` file in the project root contains sensitive configuration:
 |----------|----------|---------|-------------|
 | `LITELLM_API_KEY` | Yes | - | API key for your LLM provider |
 | `MODEL` | No | `gpt-4o-mini` | LLM model to use |
-| `DATABASE_URL` | No | PostgreSQL in docker-compose | PostgreSQL connection string |
+| `DATABASE_URL` | No | PostgreSQL in docker compose | PostgreSQL connection string |
 
 ### Database Configuration
 
@@ -84,7 +84,7 @@ LITELLM_API_KEY=sk-your-api-key-here
 # Optional - Override defaults
 MODEL=gpt-4o-mini
 
-# Database (usually set by docker-compose)
+# Database (usually set by docker compose)
 POSTGRES_DB=gpt_home
 POSTGRES_USER=gpt_home
 POSTGRES_PASSWORD=your-secure-password
@@ -141,7 +141,7 @@ Located at `src/settings.json`, this file contains runtime configuration editabl
 
 > **Note:** The `display_mode` and `gallery_interval` settings only apply to **full graphical displays** (TFT LCD, HDMI). I2C displays are text-only and do not support display modes. See [Hardware Setup](Hardware-Setup#display-setup) for details.
 >
-> **I2C IP address / Docker networking:** The I2C display now attempts to dynamically detect an appropriate IP address (best-effort) — typically the outbound interface address used to reach the network. If you need the host machine's LAN IP to be shown reliably, run the `app` service with host networking (add `network_mode: host` to the `app` service in docker-compose.yml). Ensure the container can access display devices (for example, `privileged: true` and device mappings such as `devices: - /dev/dri:/dev/dri - /dev/i2c-1:/dev/i2c-1`), then use Settings → Display → Refresh to re-detect and initialize the display.
+> **I2C IP address / Docker networking:** The I2C display now attempts to dynamically detect an appropriate IP address (best-effort) — typically the outbound interface address used to reach the network. If you need the host machine's LAN IP to be shown reliably, run the `app` service with host networking (add `network_mode: host` to the `app` service in docker compose.yml). Ensure the container can access display devices (for example, `privileged: true` and device mappings such as `devices: - /dev/dri:/dev/dri - /dev/i2c-1:/dev/i2c-1`), then use Settings → Display → Refresh to re-detect and initialize the display.
 
 ### Settings Reference
 
@@ -361,8 +361,8 @@ GPT Home uses Docker Compose profiles to separate development and production env
 
 | Profile | Command | Services |
 |---------|---------|----------|
-| `prod` (default) | `docker-compose up -d` | `db`, `nginx`, `backend`, `frontend`, `spotify` |
-| `dev` | `COMPOSE_PROFILES=dev docker-compose up` | `db`, `nginx`, `backend`, `frontend-dev`, `spotify` |
+| `prod` (default) | `docker compose up -d` | `db`, `nginx`, `backend`, `frontend`, `spotify` |
+| `dev` | `COMPOSE_PROFILES=dev docker compose up` | `db`, `nginx`, `backend`, `frontend-dev`, `spotify` |
 
 > **Note:** The `backend` service runs a single uvicorn process where FastAPI (`backend.py`) imports and runs the voice assistant (`app.py`) as a background task. This enables direct method calls for display/waveform updates instead of HTTP. The `frontend`/`frontend-dev` services only handle frontend serving.
 
@@ -552,10 +552,10 @@ After configuration changes:
 docker restart gpt-home-backend-1
 
 # Restart all services
-docker-compose restart
+docker compose restart
 
 # Full rebuild
-docker-compose down && docker-compose up -d
+docker compose down && docker compose up -d
 ```
 
 ---
@@ -617,13 +617,13 @@ LANGCHAIN_PROJECT=gpt-home
 
 ```bash
 # View environment variables in container
-docker-compose exec backend env | grep -E 'LITELLM|MODEL|DATABASE|SPOTIFY'
+docker compose exec backend env | grep -E 'LITELLM|MODEL|DATABASE|SPOTIFY'
 
 # View settings.json
-docker-compose exec backend cat /app/src/settings.json
+docker compose exec backend cat /app/src/settings.json
 
 # Check service status
-docker-compose ps
+docker compose ps
 ```
 
 ### Common Issues
@@ -631,19 +631,19 @@ docker-compose ps
 **API Key Not Working:**
 ```bash
 # Verify key is loaded
-docker-compose exec backend python3 -c "import os; print(os.getenv('LITELLM_API_KEY'))"
+docker compose exec backend python3 -c "import os; print(os.getenv('LITELLM_API_KEY'))"
 ```
 
 **Database Connection Failed:**
 ```bash
 # Test PostgreSQL connection
-docker-compose exec db psql -U gpt_home -d gpt_home -c "SELECT 1"
+docker compose exec db psql -U gpt_home -d gpt_home -c "SELECT 1"
 ```
 
 **Settings Not Persisting:**
 ```bash
 # Ensure volume mount is correct
-docker-compose exec backend ls -la /app/src/settings.json
+docker compose exec backend ls -la /app/src/settings.json
 ```
 
 ---

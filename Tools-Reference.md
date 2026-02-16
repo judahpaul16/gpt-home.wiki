@@ -181,12 +181,28 @@ Controls Spotify playback through the Spotify Web API. Spotifyd runs as a Spotif
 
 ```python
 @tool
-async def spotify_tool(command: str) -> str:
-    """Control Spotify playback.
+async def spotify_tool(
+    command: str,
+    search_type: Optional[str] = None,
+    query: Optional[str] = None,
+) -> str:
+    """Control Spotify playback - play music, pause, skip, search for songs.
     
     Args:
-        command: Spotify command like "play music", "next song", "pause", 
-                "play [artist/song]", "play my playlist"
+        command: The action to perform:
+            - "play" (with query and search_type for playing music)
+            - "pause" or "stop"
+            - "next" or "skip"
+            - "previous"
+            - "volume 50"
+            - "shuffle on"
+        search_type: Required when command is "play". Specifies what to search for:
+            - "album" - Play ALL tracks from an album in order
+            - "artist" - Play top tracks by an artist
+            - "track" - Play a single specific song
+            - "playlist" - Play a playlist
+            - "show" - Play a podcast/show
+        query: Required when command is "play". The search query.
     
     Returns:
         Status message about the action taken
@@ -195,22 +211,47 @@ async def spotify_tool(command: str) -> str:
 
 ### Supported Commands
 
-| Command Pattern | Action |
-|-----------------|--------|
-| `play music` | Resume playback |
-| `pause` / `stop` | Pause playback |
-| `next song` / `skip` | Skip to next track |
-| `previous song` | Go to previous track |
-| `play [song name]` | Search and play song |
-| `play [artist name]` | Play artist's music |
-| `play my playlist` | Play user's playlist |
-| `volume [0-100]` | Set volume level |
-| `shuffle` / `shuffle on` | Enable shuffle mode |
-| `shuffle off` | Disable shuffle mode |
-| `repeat` / `repeat track` | Repeat current track |
-| `repeat all` / `repeat playlist` | Repeat playlist/album |
-| `repeat off` | Disable repeat mode |
-| `search [query]` | Search without playing |
+| Command | search_type | query | Action |
+|---------|-------------|-------|--------|
+| `play` | `album` | Album name | Play all tracks from an album |
+| `play` | `artist` | Artist name | Play artist's top tracks |
+| `play` | `track` | Song name | Play a specific song |
+| `play` | `playlist` | Playlist name | Play a playlist |
+| `play` | - | - | Resume playback |
+| `pause` / `stop` | - | - | Pause playback |
+| `next` / `skip` | - | - | Skip to next track |
+| `previous` | - | - | Go to previous track |
+| `volume 50` | - | - | Set volume to 50% |
+| `shuffle on` | - | - | Enable shuffle mode |
+| `shuffle off` | - | - | Disable shuffle mode |
+
+### Search Type Selection
+
+The LLM agent uses these guidelines to select the correct `search_type`:
+
+- **"play the album X"** or **"play X album"** → `search_type="album"`
+- **Album titles** (like "The Forever Story", "1989") → `search_type="album"`
+- **Artist's music** (like "play some JID") → `search_type="artist"`
+- **Specific song** (like "play Surround Sound") → `search_type="track"`
+
+### Examples
+
+```python
+# Play an album
+spotify_tool(command="play", search_type="album", query="The Forever Story")
+
+# Play an artist
+spotify_tool(command="play", search_type="artist", query="JID")
+
+# Play a specific song
+spotify_tool(command="play", search_type="track", query="Surround Sound by JID")
+
+# Pause playback
+spotify_tool(command="pause")
+
+# Skip to next track
+spotify_tool(command="next")
+```
 
 ### Configuration
 

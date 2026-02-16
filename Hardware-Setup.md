@@ -114,32 +114,143 @@ This separation exists because the small monochrome I2C display screens are not 
 
 ## TFT LCD Display Setup (Recommended)
 
+GPT Home supports 3.5" SPI TFT displays which provide full graphical display capabilities. These displays are affordable and provide good resolution for the display modes.
+
+### Supported 3.5" TFT Displays
+
+| Display | Controller | Resolution | Notes |
+|---------|------------|------------|-------|
+| Waveshare 3.5" (A) | ILI9486 | 480x320 | Most common, well supported |
+| Waveshare 3.5" (B) | ILI9486 | 480x320 | Supports touch |
+| Goodtft 3.5" MHS35 | ILI9486 | 480x320 | Budget option |
+| Generic 3.5" RPi | ILI9486/ILI9341 | 480x320 | Check pinout carefully |
+
+### Automatic Setup
+
+The setup script **automatically** installs the TFT display overlay and enables SPI on every Raspberry Pi. No flags or prompts required — just run the setup script:
+
+```bash
+curl -sSL https://raw.githubusercontent.com/judahpaul16/gpt-home/main/contrib/setup.sh | bash -s -- --no-build
+```
+
+The script will:
+1. Download and install the `waveshare35a.dtbo` overlay (falls back to goodtft if unavailable)
+2. Enable SPI (`dtparam=spi=on`) in `/boot/firmware/config.txt`
+3. Add `dtoverlay=waveshare35a` to `/boot/firmware/config.txt`
+4. Prompt for a reboot to activate the overlay
+
+The overlay is harmless when no TFT display is connected — it simply won't find hardware. This means you can plug in a 3.5" TFT display at any time after setup and it will work after a reboot.
+
+After reboot, GPT Home auto-detects the TFT at `/dev/fb1` (480x320) and renders to it automatically.
+
+### Manual Setup
+
+If the automatic setup didn't work (e.g., no internet during setup, custom display), follow these steps:
+
+#### 1. Install the overlay
+
+```bash
+curl -fsSL https://files.waveshare.com/wiki/common/Waveshare35a.zip -o /tmp/Waveshare35a.zip
+unzip /tmp/Waveshare35a.zip -d /tmp/waveshare35a_overlay
+sudo cp /tmp/waveshare35a_overlay/waveshare35a.dtbo /boot/firmware/overlays/
+# Or for older Pi OS: sudo cp ... /boot/overlays/
+```
+
+#### 2. Configure config.txt
+
+Add these lines to `/boot/firmware/config.txt` (or `/boot/config.txt` on older Pi OS):
+
+```ini
+dtparam=spi=on
+dtoverlay=waveshare35a
+```
+
+#### 3. Reboot
+
+```bash
+sudo reboot
+```
+
+#### 4. Verify Display
+
+After reboot, check if the framebuffer is created:
+
+```bash
+# Should show /dev/fb1 for TFT display
+ls -la /dev/fb*
+
+# Check display info
+cat /sys/class/graphics/fb1/virtual_size
+# Should output: 480,320
+```
+
 ### Wiring Diagram (SPI)
+
+Most 3.5" TFT displays connect directly to the GPIO header. If your display uses a breakout board:
 
 ```
 ┌──────────────────┐         ┌────────────────┐
-│   ILI9341 TFT    │         │  Raspberry Pi  │
-│   320x240 SPI    │         │                │
+│   ILI9486 TFT    │         │  Raspberry Pi  │
+│   480x320 SPI    │         │                │
 ├──────────────────┤         ├────────────────┤
-│      VCC  ───────┼─────────┤  Pin 1 (3.3V)  │
+│      VCC  ───────┼─────────┤  Pin 2 (5V)    │
 │      GND  ───────┼─────────┤  Pin 6 (GND)   │
 │      CS   ───────┼─────────┤  Pin 24 (CE0)  │
 │      RST  ───────┼─────────┤  Pin 22 (GPIO25)│
 │      DC   ───────┼─────────┤  Pin 18 (GPIO24)│
 │      MOSI ───────┼─────────┤  Pin 19 (MOSI) │
 │      SCK  ───────┼─────────┤  Pin 23 (SCLK) │
-│      LED  ───────┼─────────┤  Pin 1 (3.3V)  │
-│      MISO ───────┼─────────┤  Pin 21 (MISO) │ (optional)
+│      LED  ───────┼─────────┤  Pin 12 (GPIO18)│
+│      MISO ───────┼─────────┤  Pin 21 (MISO) │
 └──────────────────┘         └────────────────┘
 ```
 
-### Enabling SPI
+> **Note:** HAT-style displays plug directly onto the GPIO header and don't require manual wiring.
 
-```bash
-sudo raspi-config
-# Navigate to: Interface Options → SPI → Enable
-sudo reboot
+### Rotation Options
+
+The `rotate` parameter controls display orientation:
+
+| Value | Orientation |
+|-------|-------------|
+| 0 | Portrait (default) |
+| 90 | Landscape (most common) |
+| 180 | Portrait inverted |
+| 270 | Landscape inverted |
+
+Change rotation in config.txt:
 ```
+dtoverlay=tft35a:rotate=90
+```
+
+### Troubleshooting TFT Displays
+
+**Display shows white screen:**
+- Verify the overlay is loaded: `dmesg | grep -i tft`
+- Check SPI is enabled: `ls /dev/spi*`
+- Ensure correct overlay for your display model
+- Try different rotation values
+
+**Display not detected:**
+- Check `/dev/fb1` exists after reboot: `ls /dev/fb*`
+- Verify overlay is in config.txt: `grep waveshare35a /boot/firmware/config.txt`
+- Verify SPI is enabled: `grep "dtparam=spi=on" /boot/firmware/config.txt`
+- Check kernel messages: `dmesg | grep -i tft`
+- Ensure the overlay file exists: `ls /boot/firmware/overlays/waveshare35a.dtbo`
+
+**Touch not working:**
+- Install evdev driver: `sudo apt install xserver-xorg-input-evdev`
+- Calibrate touch: `sudo apt install xinput-calibrator && xinput_calibrator`
+
+**Low frame rate:**
+- Increase SPI speed in overlay: `dtoverlay=tft35a:rotate=90,speed=32000000`
+- Note: Too high speed may cause artifacts
+
+### References
+
+- [Waveshare 3.5" Wiki](https://www.waveshare.com/wiki/3.5inch_RPi_LCD_(A))
+- [Goodtft LCD-show GitHub](https://github.com/goodtft/LCD-show)
+- [fbtft Documentation](https://github.com/notro/fbtft/wiki)
 
 ---
 
@@ -287,7 +398,44 @@ ctl.!default {
 }
 ```
 
-**For HDMI Audio Output:**
+**For HDMI Audio Output (with software volume control):**
+
+HDMI audio devices don't have hardware mixer controls, so we use ALSA's softvol plugin to enable volume adjustment:
+
+```
+# Software volume control wrapper for HDMI
+pcm.softvol {
+    type softvol
+    slave.pcm "hdmi_hw"
+    control {
+        name "SoftMaster"
+        card 0
+    }
+    min_dB -51.0
+    max_dB 0.0
+}
+
+# Direct hardware access to HDMI
+pcm.hdmi_hw {
+    type hw
+    card 0
+}
+
+# Default PCM uses softvol for volume control
+pcm.!default {
+    type plug
+    slave.pcm "softvol"
+}
+
+ctl.!default {
+    type hw
+    card 0
+}
+```
+
+> **Note:** The `SoftMaster` control is created automatically after the first sound is played through the device. The web UI volume slider controls this software mixer.
+
+**Simple HDMI config (no volume control):**
 ```
 pcm.!default {
     type plug
@@ -489,15 +637,15 @@ GPT Home uses a microservices architecture with Docker Compose. Each service run
 
 ```bash
 # View container logs
-docker-compose logs -f backend
-docker-compose logs -f spotify
+docker compose logs -f backend
+docker compose logs -f spotify
 
 # Restart individual services
-docker-compose restart backend
-docker-compose restart spotify
+docker compose restart backend
+docker compose restart spotify
 
 # Check container status
-docker-compose ps
+docker compose ps
 ```
 
 ---
