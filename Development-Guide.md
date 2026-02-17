@@ -621,17 +621,17 @@ test: add tests for calendar tool
 
 **Agent not responding after wake word:**
 
-1. Check VAD threshold in logs:
+1. Enable DEBUG filter in Event Logs and check VAD output:
    ```
-   [VAD] Peak: -52.3 dB, threshold: -55.0 dB, has_speech: False
+   DEBUG:src.common:VAD: dB=-52.3, threshold=-55.0, duration=1.20s, peak=0.012, has_speech=False
    ```
-   If `has_speech: False`, audio is being rejected before reaching STT.
+   If `has_speech=False`, audio is being rejected before reaching STT.
 
-2. Check if speech is being detected during capture:
+2. Check if speech chunks are being detected:
    ```
-   [LISTEN] Captured 50 chunks, energy=44, speech_detected=False, silent_after_speech=0
+   DEBUG:src.common:Speech at chunk 15, rms=1200, thresh=200, baseline=50
    ```
-   If `speech_detected` stays `False`, the mic gain is too low.
+   If no speech chunks appear, the mic gain is too low.
 
 3. Fix options:
    - **Settings → Audio → Mic Gain**: Increase to 50-80%
@@ -666,14 +666,19 @@ print([t.name for t in tools])
 
 ### Logging
 
-```python
-from src.common import logger
+GPT Home uses Python's standard `logging` module. The root logger is configured at DEBUG level with two handlers — a `FlushingFileHandler` writing to `events.log` and a `StreamHandler` writing to stdout. Both streams show identical content. Third-party loggers (httpx, litellm, etc.) are suppressed to WARNING/ERROR.
 
-logger.info("Information message")
-logger.success("Success message")
-logger.error("Error message")
-logger.debug("Debug message")
+```python
+import logging
+logger = logging.getLogger(__name__)
+
+logger.debug("Internal plumbing — device selection, per-cycle details")
+logger.info("Significant events — voice detected, keyword matched, mode changes")
+logger.warning("Recoverable issues — no display found, fallback used")
+logger.error("Failures — device open failed, API error")
 ```
+
+Use `logger.debug()` for anything that fires per-cycle or is internal plumbing. Use `logger.info()` only for significant events the user would want to see in the Event Logs page. The web UI Event Logs page supports filtering by level (DEBUG, INFO, WARNING, ERROR).
 
 ### Tracing with LangSmith
 

@@ -100,7 +100,7 @@ Full displays support all display modes and animations:
 | OLED SSD1306 | I2C | 128x32 | Monochrome, text only |
 | OLED SSD1306 | I2C | 128x64 | Monochrome, text only |
 
-**⚠️ Important:** I2C displays are **text-only** displays. They do NOT support display modes (Smart, Clock, Weather, Gallery, etc.). Instead, they serve as a simple output device for:
+**⚠️ Important:** I2C displays are **text-only** displays. They do not support display modes (Smart, Clock, Weather, Gallery, etc.). Instead, they serve as a simple output device for:
 
 - Showing the assistant's text responses
 - Displaying status messages (Listening, Thinking, etc.)
@@ -115,6 +115,8 @@ This separation exists because the small monochrome I2C display screens are not 
 ## TFT LCD Display Setup (Recommended)
 
 GPT Home supports 3.5" SPI TFT displays which provide full graphical display capabilities. These displays are affordable and provide good resolution for the display modes.
+
+The display driver uses the official `piscreen` overlay with the modern DRM/tinydrm driver (`dtoverlay=piscreen,drm`), which is maintained by the Raspberry Pi Foundation and supports ILI9486-based displays including Waveshare 3.5" and compatible models.
 
 ### Supported 3.5" TFT Displays
 
@@ -134,14 +136,21 @@ curl -sSL https://raw.githubusercontent.com/judahpaul16/gpt-home/main/contrib/se
 ```
 
 The script will:
-1. Download and install the `waveshare35a.dtbo` overlay (falls back to goodtft if unavailable)
-2. Enable SPI (`dtparam=spi=on`) in `/boot/firmware/config.txt`
-3. Add `dtoverlay=waveshare35a` to `/boot/firmware/config.txt`
-4. Prompt for a reboot to activate the overlay
+1. Download and install `piscreen.dtbo` from the official RPi firmware repo
+2. Add `dtparam=spi=on` and `dtoverlay=piscreen,drm` (commented out) to `/boot/firmware/config.txt`
 
-The overlay is harmless when no TFT display is connected — it simply won't find hardware. This means you can plug in a 3.5" TFT display at any time after setup and it will work after a reboot.
+The overlay and SPI are installed but not activated. To enable the TFT display, use the web UI (Settings → Hardware → Hardware Display Mode → TFT). This properly configures all required settings (`max_framebuffers=0`, `disable_fw_kms_setup=1`, disabling `vc4-kms-v3d`) and reboots.
 
-After reboot, GPT Home auto-detects the TFT at `/dev/fb1` (480x320) and renders to it automatically.
+### Switching Between HDMI and TFT
+
+Use the web interface at **Settings → Hardware → Hardware Display Mode** to switch between HDMI and TFT (SPI). This modifies `/boot/firmware/config.txt` and `/boot/firmware/cmdline.txt`, then reboots:
+
+- **TFT mode**: Enables `dtoverlay=piscreen,drm`, `dtparam=spi=on`, `disable_fw_kms_setup=1`, sets `max_framebuffers=0`, disables `dtoverlay=vc4-kms-v3d`. Appends `fbcon=map:11` to cmdline.txt.
+- **HDMI mode**: Disables the TFT overlay, SPI, and `disable_fw_kms_setup`. Re-enables `vc4-kms-v3d`, sets `max_framebuffers=2`. Removes `fbcon=map:11` from cmdline.txt.
+
+The piscreen overlay is incompatible with `vc4-kms-v3d` — both cannot be active simultaneously. If both are detected, the system reports a "conflict" state.
+
+I2C displays work independently regardless of mode.
 
 ### Manual Setup
 
@@ -150,11 +159,11 @@ If the automatic setup didn't work (e.g., no internet during setup, custom displ
 #### 1. Install the overlay
 
 ```bash
-curl -fsSL https://files.waveshare.com/wiki/common/Waveshare35a.zip -o /tmp/Waveshare35a.zip
-unzip /tmp/Waveshare35a.zip -d /tmp/waveshare35a_overlay
-sudo cp /tmp/waveshare35a_overlay/waveshare35a.dtbo /boot/firmware/overlays/
-# Or for older Pi OS: sudo cp ... /boot/overlays/
+sudo curl -fsSL https://github.com/raspberrypi/firmware/raw/master/boot/overlays/piscreen.dtbo \
+  -o /boot/firmware/current/overlays/piscreen.dtbo
 ```
+
+On non-Ubuntu systems the overlays directory may be at `/boot/overlays/` or `/boot/firmware/overlays/` instead.
 
 #### 2. Configure config.txt
 
@@ -162,26 +171,38 @@ Add these lines to `/boot/firmware/config.txt` (or `/boot/config.txt` on older P
 
 ```ini
 dtparam=spi=on
-dtoverlay=waveshare35a
+dtoverlay=piscreen,drm
+disable_fw_kms_setup=1
+max_framebuffers=0
 ```
 
-#### 3. Reboot
+And comment out:
+```ini
+#dtoverlay=vc4-kms-v3d
+```
+
+`max_framebuffers=0` prevents the firmware from allocating a BCM2708 framebuffer at fb0, which would conflict with the ili9486 DRM driver's own fb0 registration and cause a kernel crash (`sysfs: cannot create duplicate filename '/class/graphics/fb0'`).
+
+#### 3. Configure cmdline.txt
+
+Append to the end of the single line in `/boot/firmware/cmdline.txt`:
+```
+fbcon=map:11
+```
+
+#### 4. Reboot
 
 ```bash
 sudo reboot
 ```
 
-#### 4. Verify Display
+#### 5. Verify Display
 
-After reboot, check if the framebuffer is created:
+After reboot, check if the DRM device is created:
 
 ```bash
-# Should show /dev/fb1 for TFT display
-ls -la /dev/fb*
-
-# Check display info
-cat /sys/class/graphics/fb1/virtual_size
-# Should output: 480,320
+ls -la /sys/class/drm/ | grep -i spi
+sudo dmesg | grep -i ili9486
 ```
 
 ### Wiring Diagram (SPI)
@@ -220,37 +241,39 @@ The `rotate` parameter controls display orientation:
 
 Change rotation in config.txt:
 ```
-dtoverlay=tft35a:rotate=90
+dtoverlay=piscreen,drm,rotate=90
 ```
 
 ### Troubleshooting TFT Displays
 
 **Display shows white screen:**
-- Verify the overlay is loaded: `dmesg | grep -i tft`
+- Verify the overlay is loaded: `sudo dmesg | grep -i ili9486`
 - Check SPI is enabled: `ls /dev/spi*`
 - Ensure correct overlay for your display model
 - Try different rotation values
 
 **Display not detected:**
-- Check `/dev/fb1` exists after reboot: `ls /dev/fb*`
-- Verify overlay is in config.txt: `grep waveshare35a /boot/firmware/config.txt`
+- Check DRM devices: `ls /sys/class/drm/` (look for non-HDMI connectors)
+- Verify overlay is in config.txt: `grep piscreen /boot/firmware/config.txt` (should be uncommented)
 - Verify SPI is enabled: `grep "dtparam=spi=on" /boot/firmware/config.txt`
-- Check kernel messages: `dmesg | grep -i tft`
-- Ensure the overlay file exists: `ls /boot/firmware/overlays/waveshare35a.dtbo`
+- Verify `vc4-kms-v3d` is commented out: `grep vc4-kms /boot/firmware/config.txt` (must be disabled for TFT)
+- Ensure the overlay file exists in the overlays directory
+- Check kernel messages: `sudo dmesg | grep -i -E "ili9486|drm|spi"`
+- Use the debug endpoint: `curl http://gpt-home.local/api/display/debug | jq`
 
 **Touch not working:**
 - Install evdev driver: `sudo apt install xserver-xorg-input-evdev`
 - Calibrate touch: `sudo apt install xinput-calibrator && xinput_calibrator`
 
 **Low frame rate:**
-- Increase SPI speed in overlay: `dtoverlay=tft35a:rotate=90,speed=32000000`
+- Increase SPI speed in overlay: `dtoverlay=piscreen,drm,speed=32000000`
 - Note: Too high speed may cause artifacts
 
 ### References
 
 - [Waveshare 3.5" Wiki](https://www.waveshare.com/wiki/3.5inch_RPi_LCD_(A))
-- [Goodtft LCD-show GitHub](https://github.com/goodtft/LCD-show)
-- [fbtft Documentation](https://github.com/notro/fbtft/wiki)
+- [RPi Firmware Overlays](https://github.com/raspberrypi/firmware/tree/master/boot/overlays)
+- [KlipperScreen GPIO 3.5" Guide](https://klipperscreen.readthedocs.io/en/latest/Hardware/GPIO_35/)
 
 ---
 
@@ -318,7 +341,7 @@ Expected output:
 
 ### Display Manager
 
-The `DisplayManager` in `src/display/manager.py` handles **full graphical displays only** (TFT LCD, HDMI). It does NOT manage I2C displays.
+The `DisplayManager` in `src/display/manager.py` handles **full graphical displays only** (TFT LCD, HDMI). It does not manage I2C displays.
 
 ```python
 from src.display.manager import DisplayManager
@@ -985,10 +1008,10 @@ lsusb -v  # Look for power warnings
    docker logs gpt-home-backend-1 2>&1 | grep -i "microphone\|AudioCapture"
    ```
    
-   Look for messages like:
-   - `[AudioCapture] Selected microphone: <device name>` - Device was found
-   - `[AudioCapture] No microphone device found` - No suitable device detected
-   - `[AudioCapture] Microphone device validation failed` - Device exists but can't be opened
+   Look for messages like (enable DEBUG filter in Event Logs):
+   - `DEBUG:audio_capture:Found microphone via ALSA: card N` - Device was found
+   - `DEBUG:audio_capture:Selected microphone: <name>` - PyAudio device mapped
+   - No microphone messages at all - No suitable device detected
 
 5. **"No Default Input Device Available" error:**
    
