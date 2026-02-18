@@ -230,19 +230,21 @@ Most 3.5" TFT displays connect directly to the GPIO header. If your display uses
 
 ### Rotation Options
 
-The `rotate` parameter controls display orientation:
+**TFT/HDMI rotation** is set via the web UI at **Settings → Hardware → Display Rotation → TFT / HDMI**. This modifies the `rotate=` parameter on the overlay line in config.txt and requires a reboot.
 
 | Value | Orientation |
 |-------|-------------|
-| 0 | Portrait (default) |
-| 90 | Landscape (most common) |
-| 180 | Portrait inverted |
-| 270 | Landscape inverted |
+| 0° | Portrait (default) |
+| 90° | Landscape (most common) |
+| 180° | Portrait inverted |
+| 270° | Landscape inverted |
 
-Change rotation in config.txt:
+Manual config.txt alternative:
 ```
 dtoverlay=piscreen,drm,rotate=90
 ```
+
+**I2C OLED rotation** is set via the web UI at **Settings → Hardware → Display Rotation → I2C OLED**. This is applied live without a reboot. Values are 0° (normal), 90°, 180° (default, flipped), 270°.
 
 ### Troubleshooting TFT Displays
 

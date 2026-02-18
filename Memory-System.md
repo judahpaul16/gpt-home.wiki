@@ -507,7 +507,7 @@ FROM store LIMIT 5;
 
 **Via Web Interface (Recommended):**
 
-Navigate to Settings → Quick Actions → **Clear Memory** button. This will:
+Navigate to Settings → Quick Actions → **Clear Memories** button. This will:
 - Clear all conversation history (checkpoints)
 - Clear all stored memories (semantic & episodic)
 - Require confirmation before proceeding

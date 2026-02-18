@@ -1,433 +1,382 @@
 # 🏗️ Architecture
 
-This page provides a comprehensive overview of GPT Home's system architecture, including component interactions, data flow, and design patterns used.
-
-## System Overview
-
-GPT Home follows a modular, layered architecture designed for extensibility and maintainability.
-
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                              PRESENTATION LAYER                             │
-├─────────────────────────────────────────────────────────────────────────────┤
-│  ┌─────────────────┐  ┌─────────────────┐  ┌─────────────────────────────┐  │
-│  │  Voice I/O      │  │  Web Interface  │  │  Display Manager            │  │
-│  │  ┌───────────┐  │  │  (React SPA)    │  │  (TFT LCD / HDMI / I2C)     │  │
-│  │  │ Mic (STT) │  │  │                 │  │                             │  │
-│  │  │ Speaker   │  │  │  Settings       │  │  Modes: Smart, Clock,       │  │
-│  │  │ (TTS/gTTS)│  │  │  Event Logs     │  │  Weather, Gallery, Waveform │  │
-│  │  └───────────┘  │  │  Integrations   │  │  Auto-detect + Factory      │  │
-│  └─────────────────┘  └─────────────────┘  └─────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────────────────────┘
-                                    │
-                                    ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                              APPLICATION LAYER                              │
-├─────────────────────────────────────────────────────────────────────────────┤
-│  ┌─────────────────────────────────────────────────────────────────────┐    │
-│  │                        FastAPI Backend (backend.py)                 │    │
-│  │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌────────────┐  │    │
-│  │  │ /api/*      │  │ /logs       │  │ /spotify-*  │  │ /hue-*     │  │    │
-│  │  │             │  │ /logs/stream│  │ /calendar-* │  │ /weather   │  │    │
-│  │  └─────────────┘  └─────────────┘  └─────────────┘  └────────────┘  │    │
-│  └─────────────────────────────────────────────────────────────────────┘    │
-│                                    │                                        │
-│  ┌─────────────────────────────────▼──────────────────────────────────┐    │
-│  │                     Action Router (routes.py)                       │    │
-│  │                                                                     │    │
-│  │   action_router(text, user_id, thread_id) -> str                    │    │
-│  │                                                                     │    │
-│  │   • Initializes persistence (PostgreSQL/InMemory)                   │    │
-│  │   • Creates/retrieves singleton agent instance                      │    │
-│  │   • Invokes agent with user input                                   │    │
-│  │   • Triggers background memory processing                           │    │
-│  └─────────────────────────────────────────────────────────────────────┘    │
-└─────────────────────────────────────────────────────────────────────────────┘
-                                    │
-                                    ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                                AGENT LAYER                                  │
-├─────────────────────────────────────────────────────────────────────────────┤
-│  ┌─────────────────────────────────────────────────────────────────────┐    │
-│  │                    GPTHomeAgent (agent/core.py)                     │    │
-│  │                                                                     │    │
-│  │  ┌─────────────┐    ┌──────────────┐    ┌────────────────────────┐  │    │
-│  │  │ AgentConfig │    │ LangGraph    │    │ LangMem Memory Tools   │  │    │
-│  │  │             │───▶│ ReAct Agent │◀───│ create_manage_memory  │   │    │
-│  │  │ • model     │    │              │    │ create_search_memory   │  │    │
-│  │  │ • temp      │    │ ChatLiteLLM  │    └────────────────────────┘  │    │
-│  │  │ • max_tok   │    └──────┬───────┘                                │    │
-│  │  └─────────────┘           │                                        │    │
-│  │                            ▼                                        │    │
-│  │  ┌──────────────────────────────────────────────────────────────┐   │    │
-│  │  │                      Tool Registry                           │   │    │
-│  │  │  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌─────┐ │   │    │
-│  │  │  │ Weather  │ │ Spotify  │ │  Lights  │ │ Calendar │ │Alarm│ │   │    │
-│  │  │  └──────────┘ └──────────┘ └──────────┘ └──────────┘ └─────┘ │   │    │
-│  │  └──────────────────────────────────────────────────────────────┘   │    │
-│  └─────────────────────────────────────────────────────────────────────┘    │
-└─────────────────────────────────────────────────────────────────────────────┘
-                                    │
-                                    ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                              PERSISTENCE LAYER                              │
-├─────────────────────────────────────────────────────────────────────────────┤
-│  ┌────────────────────────┐    ┌────────────────────────────────────────┐   │
-│  │  AsyncPostgresSaver    │    │  AsyncPostgresStore                    │   │
-│  │  (Checkpointer)        │    │  (Memory Store)                        │   │
-│  │                        │    │                                        │   │
-│  │  • Conversation state  │    │  • Semantic memories (user prefs)      │   │
-│  │  • Thread continuity   │    │  • Episodic memories (interactions)    │   │
-│  │  • Message history     │    │  • Vector embeddings (pgvector)        │   │
-│  └───────────┬────────────┘    └───────────────────┬────────────────────┘   │
-│              │                                      │                       │
-│              └──────────────────┬───────────────────┘                       │
-│                                 ▼                                           │
-│  ┌─────────────────────────────────────────────────────────────────────┐    │
-│  │              PostgreSQL + pgvector Extension                        │    │
-│  │                                                                     │    │
-│  │   • checkpoints table - LangGraph conversation state                │    │
-│  │   • store table - LangMem semantic memory storage                   │    │
-│  │   • Vector similarity search (cosine distance)                      │    │
-│  │   • Embedding index (1536 dims for text-embedding-3-small)          │    │
-│  └─────────────────────────────────────────────────────────────────────┘    │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
+A behavioral guide to tracing data flows through the GPT Home codebase. Each section follows a specific flow end-to-end, pointing to the exact files and functions involved.
 
 ---
 
-## Docker Services Architecture
+## File Map
 
-GPT Home uses a **microservices architecture** with Docker Compose profiles:
-
-### Production Profile (`COMPOSE_PROFILES=prod` - default)
-
-```
-┌──────────────────────────────────────────────────────────────────────────────┐
-│                        Docker Compose Network                                │
-├──────────────────────────────────────────────────────────────────────────────┤
-│                                                                              │
-│  ┌────────────────────┐       ┌─────────────────┐                            │
-│  │   nginx            │       │   spotify       │  ◀── network_mode: host    │
-│  │   (Reverse         │       │   + Avahi       │      (for mDNS discovery)  │
-│  │    Proxy)          │       │                 │                            │
-│  │   Port 80          │       │   Spotify       │                            │
-│  │                    │       │   Connect +     │                            │
-│  │   Routes:          │       │   gpt-home.local│                            │
-│  │   /api/* → backend │       └─────────────────┘                            │
-│  │   /logs/*→ backend │                                                      │
-│  │   /* → frontend:80 │                                                      │
-│  └────────┬───────────┘                                                      │
-│           │                                                                  │
-│           ├────────────────────────────────┐                                 │
-│           ▼                                ▼                                │
-│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐           │
-│  │   db            │    │   backend       │    │   frontend      │           │
-│  │   (PostgreSQL)  │    │   (Voice +      │    │   (Static       │           │
-│  │                 │    │    Backend)     │    │    Frontend)    │           │
-│  │   pgvector/     │◀──│                 │    │                 │            │
-│  │   pgvector      │    │   app.py +      │    │   React build   │           │
-│  │                 │    │   backend.py    │    │   served via    │           │
-│  │   Volume:       │    │   Port 8000     │    │   nginx:alpine  │           │
-│  │   postgres-data │    │                 │    │   Port 80       │           │
-│  │                 │    │   compose/app/  │    │   compose/web/  │           │
-│  └─────────────────┘    └─────────────────┘    └─────────────────┘           │
-│                                                                              │
-└──────────────────────────────────────────────────────────────────────────────┘
-```
-
-### Development Profile (`COMPOSE_PROFILES=dev`)
-
-```
-┌───────────────────────────────────────────────────────────────────────────┐
-│                        Docker Compose Network                             │
-├───────────────────────────────────────────────────────────────────────────┤
-│                                                                           │
-│  ┌────────────────────┐       ┌─────────────────┐                         │
-│  │   nginx            │       │   spotify       │ ◀── network_mode: host  │
-│  │   (Reverse         │       │   + Avahi       │     (for mDNS discovery)│
-│  │    Proxy)          │       │                 │                         │
-│  │   Port 80          │       └─────────────────┘                         │
-│  │                    │                                                   │
-│  │   Routes:          │                                                   │
-│  │   /api/* → backend │                                                   │
-│  │   /logs/*→ backend │                                                   │
-│  │   /* → frontend:80 │  ◀── frontend-dev has alias "frontend"            │
-│  └────────┬───────────┘                        in Docker network          │
-│           │                                                               │
-│           ├────────────────────────────────┐                              │
-│           ▼                                ▼                             │
-│  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────────┐    │
-│  │   db            │    │   backend       │    │   frontend-dev      │    │
-│  │   (PostgreSQL)  │    │   (Voice +      │    │  (alias: "frontend")│    │
-│  │                 │    │    Backend)     │    │                     │    │
-│  │   pgvector      │ ◀──│                │     │   React Dev Server │     │
-│  │                 │    │   app.py +      │    │   Port 80 (internal)│    │
-│  │                 │    │   backend.py    │    │                     │    │
-│  │                 │    │   Port 8000     │    │   Volume: ./src/    │    │
-│  │                 │    │                 │    │   frontend mounted  │    │
-│  │                 │    │                 │    │   for hot reload    │    │
-│  └─────────────────┘    └─────────────────┘    └─────────────────────┘    │
-│                                                                           │
-└───────────────────────────────────────────────────────────────────────────┘
-```
-
-### Service Details
-
-| Service | Image/Dockerfile | Port | Purpose | Profile |
-|---------|------------------|------|---------|---------|
-| `db` | `pgvector/pgvector:0.8.1-pg18-trixie` | 5432 (internal) | PostgreSQL + pgvector for memory storage | always |
-| `nginx` | `nginx:alpine` | 80 (exposed) | Reverse proxy: routes API→backend:8000, static→frontend:80 | always |
-| `backend` | `compose/app/Dockerfile` | 8000 (internal) | Single uvicorn process: FastAPI backend imports and runs voice assistant as background task | always |
-| `frontend` | `compose/web/Dockerfile` | 80 (internal) | Pre-built React static files via nginx | `prod` only |
-| `frontend-dev` | `compose/web/Dockerfile.dev` | 80 (internal) | React dev server with hot reload, network alias "frontend" | `dev` only |
-| `spotifyd` | `compose/spotifyd/Dockerfile` | host network | Spotify Connect + Avahi mDNS (gpt-home.local) | always |
-
-### Nginx Routing Rules
-
-| Path Pattern | Destination | Purpose |
-|--------------|-------------|---------|
-| `/api/*` | `backend:8000` | API endpoints (display, audio, dark-mode) |
-| `/logs/stream` | `backend:8000` | SSE event log streaming |
-| `/logs`, `/chat` | `backend:8000` | Backend API endpoints |
-| `/gptRestart`, `/spotifyRestart` | `backend:8000` | System control endpoints |
-| `/spotify-control` | `backend:8000` | Spotify playback control |
-| `/connect-service`, `/disconnect-service` | `backend:8000` | Service management |
-| `/health` | Static 200 OK | Nginx healthcheck |
-| `/*` (default) | `frontend:80` | React frontend (prod: nginx, dev: dev-server) |
+| File | Role |
+|------|------|
+| `src/app.py` | Main loop: listen → keyword check → action_router → speak |
+| `src/common.py` | God module: `listen()`, `speak()`, `speak_with_display()`, I2C display helpers, audio utilities |
+| `src/backend.py` | FastAPI server: all HTTP/SSE endpoints for the web UI |
+| `src/routes.py` | `action_router()`: singleton agent, persistence init, memory processing |
+| `src/agent/core.py` | `GPTHomeAgent`: LangGraph ReAct agent with tools and memory |
+| `src/agent/config.py` | `AgentConfig`: model, temperature, max_tokens, loaded from settings |
+| `src/tools/registry.py` | `ToolRegistry` + `get_all_tools()`: weather, spotify, lights, calendar, alarm |
+| `src/tools/weather.py` | Weather tool (Open-Meteo API) |
+| `src/tools/spotify.py` | Spotify tool (Spotipy) |
+| `src/tools/lights.py` | Philips Hue tool |
+| `src/tools/calendar.py` | CalDAV calendar/reminders tool |
+| `src/tools/alarm.py` | Alarm/timer tool |
+| `src/memory/manager.py` | `MemoryManager`: background memory extraction from conversations |
+| `src/memory/store.py` | PostgreSQL/in-memory store factory |
+| `src/audio_capture.py` | `AudioCapture`: real-time PyAudio capture for waveform visualization |
+| `src/audio_activity.py` | `AudioActivityDetector`: VAD strategies (RMS, Peak, WebRTC VAD) |
+| `src/waveform/mediator.py` | `WaveformMediator`: singleton source of truth for waveform data |
+| `src/waveform/observers.py` | `FullDisplayWaveformObserver`, `I2CDisplayWaveformObserver` |
+| `src/waveform/strategies.py` | `VoiceGatedStrategy`, `AlwaysOnStrategy`, `I2CDisplayStrategy` |
+| `src/waveform/interfaces.py` | `WaveformData`, `WaveformState`, `WaveformSource`, `WaveformObserver` |
+| `src/display/manager.py` | `DisplayManager`: singleton, mode loops, screensaver, Spotify overlay, tool animations |
+| `src/display/factory.py` | `DisplayFactory.auto_detect_full_display()` |
+| `src/display/detection.py` | `detect_displays()`: scans DRM/fbdev for connected displays |
+| `src/display/drivers/kmsdrm.py` | KMS/DRM framebuffer driver |
+| `src/display/drivers/fbdev.py` | Legacy fbdev driver |
+| `src/display/drivers/i2c.py` | I2C display driver |
+| `src/display/modes/clock.py` | `clock_loop()` render loop |
+| `src/display/modes/weather.py` | `weather_loop()` render loop |
+| `src/display/modes/gallery.py` | `gallery_loop()` render loop |
+| `src/display/modes/waveform.py` | `waveform_loop()` render loop |
+| `src/display/modes/screensaver.py` | `screensaver_loop()` render loop |
+| `src/display/spotify.py` | `spotify_now_playing_loop()` |
 
 ---
 
-## Component Interaction Diagram
+## Docker Services
 
-```
-┌──────────────────────────────────────────────────────────────────────────┐
-│                           Main Loop (app.py)                             │
-│                                                                          │
-│   while True:                                                            │
-│       1. Display "Listening" on I2C display                              │
-│       2. listen() → text via SpeechRecognition                           │
-│       3. Check for keyword ("computer")                                  │
-│       4. Extract actual query                                            │
-│       5. action_router(query) → response                                 │
-│       6. speak_with_display(response) → synchronized output              │
-│                                                                          │
-└────────────────────────────────────┬─────────────────────────────────────┘
-                                     │
-                    ┌────────────────┼────────────────┐
-                    │                │                │
-                    ▼               ▼                ▼
-          ┌─────────────┐  ┌─────────────┐  ┌─────────────────┐
-          │   listen()  │  │   speak()   │  │  action_router  │
-          │             │  │             │  │                 │
-          │ Microphone  │  │ LiteLLM/    │  │  LangGraph      │
-          │ → LiteLLM/  │  │ gTTS/pyttsx │  │  Agent          │
-          │ Google STT  │  │ → Speaker   │  │                 │
-          └─────────────┘  └─────────────┘  └────────┬────────┘
-                                                     │
-                              ┌──────────────────────┤
-                              │                      │
-                              ▼                     ▼
-                    ┌─────────────────┐     ┌─────────────────┐
-                    │  Tool Selection │     │ Memory Search   │
-                    │                 │     │                 │
-                    │  ReAct Loop:    │     │  Semantic query │
-                    │  Think → Act →  │     │  on pgvector    │
-                    │  Observe        │     │                 │
-                    └────────┬────────┘     └─────────────────┘
-                             │
-           ┌─────────────────┼─────────────────┐
-           │                 │                 │
-           ▼                ▼                 ▼
-     ┌──────────┐     ┌──────────┐     ┌──────────┐
-     │ Weather  │     │ Spotify  │     │ Calendar │
-     │          │     │          │     │          │
-     │ Open-    │     │ Spotipy  │     │ CalDAV   │
-     │ Meteo    │     │ API      │     │ Client   │
-     └──────────┘     └──────────┘     └──────────┘
-```
+All containers use `network_mode: host` (share the host network).
+
+| Service | Image | Port | Purpose |
+|---------|-------|------|---------|
+| `nginx` | `nginx:alpine` | 80 | Reverse proxy: `/api/*`, `/logs/*` → backend:8000; `/*` → frontend:3000 |
+| `backend` | `compose/backend/Dockerfile` | 8000 | uvicorn: FastAPI + voice assistant main loop as background task |
+| `frontend` (prod) | `compose/frontend/Dockerfile` | 3000 | nginx:alpine serving React build |
+| `frontend-dev` (dev) | `compose/frontend/Dockerfile.dev` | 3000 | React dev server with hot reload, network alias "frontend" |
+| `db` | `pgvector/pgvector` | 5432 | PostgreSQL + pgvector for checkpoints and memory |
+| `spotify` | `compose/spotify/Dockerfile` | host | spotifyd (Spotify Connect) + Avahi mDNS (`gpt-home.local`) |
+
+The backend container runs `uvicorn` which starts FastAPI (`src/backend.py`). On startup, a background task calls `src/app.py:startup()` → `main()`, which is the voice assistant's infinite listen/speak loop.
 
 ---
 
-## Design Patterns Used
+## Flow 1: Voice Command (end-to-end)
 
-GPT Home implements several software design patterns for maintainability:
+The main loop lives in `src/app.py:main()`.
 
-### 1. Singleton Pattern
-The agent instance is created once and reused:
-
-```python
-# routes.py
-_agent_instance: Optional[GPTHomeAgent] = None
-
-async def _get_agent() -> GPTHomeAgent:
-    global _agent_instance
-    if _agent_instance is None:
-        # Create and initialize once
-        _agent_instance = GPTHomeAgent(config, checkpointer, store)
-    return _agent_instance
+```
+app.py:main()
+  │
+  ├─ 1. Check silence count → idle_loop() if too many silent cycles
+  │
+  ├─ 2. display_state("Listening", ...) → shows "Listening..." on I2C + waveform on HDMI
+  │
+  ├─ 3. listen(display, state_task, stop_event)     ← common.py
+  │     │
+  │     ├─ Picks STT engine from settings: "litellm" or "google"
+  │     │
+  │     ├─ stop_mic_capture()                        ← releases PyAudio singleton
+  │     │
+  │     ├─ sr.Microphone(device_index=...) as source
+  │     │    └─ _listen_with_streaming_waveform()    ← common.py
+  │     │         ├─ r.listen() captures audio chunks
+  │     │         ├─ Each chunk → _update_waveform_from_chunk() → WaveformMediator
+  │     │         └─ Returns sr.AudioData
+  │     │
+  │     ├─ audio_has_speech(audio, threshold_db)     ← common.py (VAD filter)
+  │     │
+  │     ├─ duck_volume()                             ← lowers Spotify if playing
+  │     │
+  │     ├─ STT transcription (in executor thread):
+  │     │    ├─ LiteLLM: litellm.transcription(model="openai/whisper-1", file=wav)
+  │     │    └─ Google:  r.recognize_google(audio)
+  │     │
+  │     ├─ restore_volume()
+  │     ├─ start_mic_capture()                       ← re-acquires PyAudio singleton
+  │     └─ Returns transcribed text or None
+  │
+  ├─ 4. Keyword check: "computer" in clean_text?
+  │     └─ Extract actual_text after keyword
+  │
+  ├─ 5. action_router(actual_text)                   ← routes.py
+  │     │
+  │     ├─ _get_agent() → singleton GPTHomeAgent
+  │     │    └─ _initialize_persistence() if needed (PostgreSQL or in-memory)
+  │     │
+  │     ├─ agent.invoke(text, user_id, thread_id, service_status)
+  │     │    └─ LangGraph ReAct loop: system prompt (with memories) → LLM → tool calls → response
+  │     │
+  │     ├─ asyncio.create_task(_background_memory_processing(...))
+  │     │    └─ MemoryManager.process_conversation_background() → stores to pgvector
+  │     │
+  │     └─ Returns response string
+  │
+  ├─ 6. speak_with_display(heard_message, display)   ← "Heard: ..."
+  │
+  └─ 7. speak_with_display(response_message, display) ← agent's response
+        │
+        ├─ speak(text, stop_event, word_callback=on_word)   ← common.py
+        │    ├─ Picks TTS engine from settings: "litellm", "gtts", "pyttsx3"
+        │    ├─ Generates audio file (mp3/wav)
+        │    ├─ Plays via: ffmpeg → aplay -D default
+        │    └─ Fires word_callback(idx, word) at timed intervals during playback
+        │
+        └─ on_word(idx, word)                                ← common.py
+             ├─ Updates I2C display: word-wrapped text, last 2 lines visible
+             └─ Updates HDMI display: dm.stream_response_word(word)
 ```
 
-### 2. Factory Pattern
-Agent and memory store creation via factory functions:
+### PyAudio Singleton Constraint
 
-```python
-# agent/core.py
-async def create_agent(config: Optional[AgentConfig] = None) -> GPTHomeAgent:
-    """Factory function to create and initialize an agent."""
-    ...
+Only one PyAudio/PortAudio instance can exist. `AudioCapture` (waveform) and `sr.Microphone` (STT) both create PyAudio instances. Before STT, `stop_mic_capture()` terminates the `AudioCapture` instance and calls `_release_pyaudio_instance()`. After STT, `start_mic_capture()` re-creates it. Violating this causes `free(): invalid next size (fast)` heap corruption.
 
-# memory/store.py
-async def create_memory_store(database_url: Optional[str] = None) -> BaseStore:
-    """Factory to create PostgreSQL or in-memory store."""
-    ...
-```
-
-### 3. Builder Pattern
-Fluent configuration building:
-
-```python
-# agent/config.py
-config = AgentConfig.builder() \
-    .with_model("gpt-4o-mini") \
-    .with_temperature(0.7) \
-    .with_max_tokens(1024) \
-    .with_database_url("postgresql://...") \
-    .build()
-```
-
-### 4. Strategy Pattern
-Tool selection based on user intent:
-
-```python
-# tools/registry.py
-class ToolRegistry:
-    """Registry pattern for managing tools."""
-    
-    def get_by_category(self, category: str) -> List[Tool]:
-        """Get tools by category (strategy selection)."""
-        ...
-```
-
-### 5. Facade Pattern
-Simplified memory management interface:
-
-```python
-# memory/manager.py
-class MemoryManager:
-    """Facade for semantic and episodic memory operations."""
-    
-    async def add_semantic_memory(self, content: str, user_id: str):
-        """Simple interface hiding LangMem complexity."""
-        ...
-```
-
-### 6. Strategy Pattern (Audio Detection)
-Centralized audio activity detection with pluggable strategies:
-
-```python
-# audio_activity.py
-class AudioActivityDetector:
-    """Singleton detector with configurable detection strategies."""
-    
-    def __init__(self):
-        self._strategies = {
-            DetectionStrategy.RMS: RMSDetectionStrategy(),
-            DetectionStrategy.PEAK: PeakDetectionStrategy(),
-            DetectionStrategy.WINDOWED_PEAK: WindowedPeakDetectionStrategy(),
-            DetectionStrategy.WEBRTC_VAD: WebRTCVADStrategy(),  # Voice detection
-        }
-    
-    def set_strategy(self, strategy: DetectionStrategy) -> None:
-        self._active_strategy = strategy
-    
-    def analyze(self, audio_data: bytes, sample_width: int) -> AudioMetrics:
-        return self._strategies[self._active_strategy].detect(...)
-```
-
-### 7. Template Method Pattern
-Abstract base class for agents:
-
-```python
-# agent/core.py
-class BaseAgent(ABC):
-    @abstractmethod
-    async def invoke(self, text: str, **kwargs) -> str:
-        pass
-    
-    @abstractmethod
-    async def stream(self, text: str, **kwargs):
-        pass
-```
+See: `src/audio_capture.py:_get_pyaudio_instance()`, `_release_pyaudio_instance()`
 
 ---
 
-## Data Flow: Voice Command Processing
+## Flow 2: Audio Capture → Waveform Visualization
 
 ```
-┌─────────┐    ┌──────────┐    ┌────────────┐    ┌───────────┐
-│  User   │──▶│ listen() │───▶│   Check    │──▶│ Extract   │
-│ Speaks  │    │          │    │  Keyword   │    │  Query    │
-└─────────┘    └──────────┘    └────────────┘    └─────┬─────┘
-                                                       │
-                                                       ▼
-┌─────────┐    ┌──────────────────┐    ┌────────────┐    ┌───────────┐
-│ Output  │◀──│ speak()           │◀──│ Background │◀──│  Agent    │
-│ to User │    │update_i2c_display│    │  Memory    │    │  Invoke   │
-└─────────┘    └──────────────────┘    │  Process   │    └───────────┘
-                                       └────────────┘
+startup() in app.py
+  │
+  ├─ mediator = get_waveform_mediator()          ← singleton WaveformMediator
+  ├─ mediator.set_audio_detector(detector)       ← links VAD for has_voice detection
+  ├─ set_mic_callback(_continuous_mic_callback)  ← routes AudioCapture output to mediator
+  ├─ mediator.start(WaveformSource.MICROPHONE)
+  └─ start_mic_capture()                         ← begins AudioCapture background thread
+
+AudioCapture._capture_loop() [background thread]
+  │
+  ├─ Opens PyAudio stream on microphone device
+  ├─ Reads CHUNK (1024 samples) in loop
+  ├─ _calculate_bar_values(data) → 32 floats (scrolling RMS with adaptive gain)
+  └─ callback(values) → _continuous_mic_callback(values)
+                           └─ mediator.update_from_values(values)
+
+WaveformMediator.update_from_values()       ← mediator.py
+  │
+  ├─ Stores values in _values (thread-safe via _data_lock)
+  ├─ Sets _has_voice = max(values) > 0.02
+  ├─ Throttles to ~30fps (_min_notify_interval = 0.033s)
+  └─ _notify_observers(snapshot)
+       │
+       ├─ FullDisplayWaveformObserver.on_waveform_update(data)
+       │    └─ strategy.should_render(data)? → strategy.apply_smoothing() → _smoothed_values
+       │
+       └─ I2CDisplayWaveformObserver.on_waveform_update(data)
+            └─ strategy.should_render(data)? → strategy.apply_smoothing() → _smoothed_values
+
+Display render loops read from observers:
+  ├─ waveform_loop() reads observer.get_render_values() → draws bars on HDMI
+  └─ _display_listening_waveform() reads I2C observer → draws bars on I2C
 ```
 
-### Step-by-Step Flow
+### Waveform Strategies
 
-1. **Voice Input** (`common.py`, `audio_activity.py`)
-   - `listen()` captures audio via microphone with streaming waveform
-   - `_listen_with_streaming_waveform()` handles real-time waveform updates
-   - Activity registered on ALL displays (I2C + HDMI) when speech detected
-   - Screensaver deactivates immediately when audio activity is detected
-   - `AudioActivityDetector` analyzes audio for speech using configurable strategies
-   - VAD (Voice Activity Detection) filters silence before STT
-   - Uses LiteLLM (Whisper) or Google Speech Recognition for STT
-   - Returns transcribed text
+| Strategy | Mode | Behavior |
+|----------|------|----------|
+| `VoiceGatedStrategy` | SMART mode (HDMI) | Bars at 0 height when silent, animated when audio detected |
+| `AlwaysOnStrategy` | WAVEFORM mode (HDMI) | Same as VoiceGated but dedicated full-screen waveform |
+| `I2CDisplayStrategy` | I2C always | Minimum bar height 0.08 (always visible flat bars when silent) |
 
-2. **Waveform Display Integration** (`waveform/`, `display/manager.py`)
-   - `WaveformMediator` is the single source of truth for waveform data
-   - `FullDisplayWaveformObserver` and `I2CDisplayWaveformObserver` subscribe to updates
-   - Strategies control rendering behavior: `VoiceGatedStrategy` (SMART mode), `AlwaysOnStrategy` (WAVEFORM mode), `I2CDisplayStrategy`
-   - SMART mode shows waveform only when voice detected; WAVEFORM mode always shows audio
-   - I2C display always shows waveform with flat bars when silent (except during Spotify)
+---
 
-3. **Keyword Detection** (`app.py`)
-   - Checks if "computer" (configurable) is in text
-   - Extracts the actual query after keyword
-   - Message immediately sent to agent via `action_router()` as async task
+## Flow 3: Display System
 
-4. **Agent Processing** (`routes.py`, `agent/core.py`)
-   - `action_router()` is the main entry point
-   - Agent searches memory for relevant context
-   - ReAct loop: Think → Select Tool → Execute → Observe
-   - Returns response string
+### Display Detection & Initialization
 
-5. **Background Memory** (`routes.py`)
-   - Non-blocking task extracts memories
-   - Stores semantic/episodic memories in PostgreSQL
+```
+app.py:startup()
+  └─ initialize_system()                         ← common.py
+       ├─ init_i2c_display()                     ← I2C display (SSD1306/SH1106)
+       └─ DisplayManager.get_instance().initialize()
+            │
+            ├─ detect_displays()                 ← detection.py: scans /dev/dri/card*, /dev/fb*
+            ├─ MultiDisplayManager.detect_and_create_displays()
+            │    └─ get_mirrored_display()       ← returns mirrored or single display
+            ├─ DisplayFactory.auto_detect_full_display()  ← fallback: kmsdrm or fbdev
+            │
+            ├─ _load_saved_mode()                ← from settings.json: smart/clock/weather/gallery/waveform/off
+            ├─ _load_screensaver_settings()
+            └─ _start_mode_loop()                ← launches the render task for the current mode
+```
 
-6. **Output** (`common.py`)
-   - `speak_with_display()` handles synchronized speech + I2C display output
-   - Words appear on I2C display as they are spoken (word-by-word sync)
-   - Supports all TTS engines: LiteLLM, gTTS, pyttsx3
-   - pyttsx3 uses native word callbacks for exact sync
-   - LiteLLM/gTTS use audio duration-based timing via mutagen
-   - Screensaver protection layer prevents display burn-in after inactivity
+### Display Modes
+
+Each mode runs an async render loop at TARGET_FPS (120fps target with frame timing):
+
+| Mode | Render loop | File |
+|------|-------------|------|
+| SMART | `clock_loop()` (idle) + tool animations on interrupt | `display/modes/clock.py` |
+| CLOCK | `clock_loop()` | `display/modes/clock.py` |
+| WEATHER | `weather_loop()` | `display/modes/weather.py` |
+| GALLERY | `gallery_loop()` | `display/modes/gallery.py` |
+| WAVEFORM | `waveform_loop()` | `display/modes/waveform.py` |
+| OFF | No render task, TTY restored | — |
+
+SMART mode is special: it defaults to clock, but `show_tool_animation()` interrupts it with a tool-specific animation (weather map, Spotify now-playing, timer countdown, etc.), then returns to clock via `resume_idle()`.
+
+### I2C Display
+
+The I2C display (128x32 or 128x64 pixels) runs independently from the full display. It shows:
+- **Header**: IP address + CPU temp (`draw_i2c_header()` in common.py)
+- **Listening state**: "Listening..." text with waveform bars (`_display_listening_waveform()` in common.py)
+- **TTS output**: Word-by-word text sync (`speak_with_display()` → `on_word()` callback)
+- **Spotify**: Track/artist info (`i2c_display_show_spotify()` in common.py)
+- **Screensaver**: Bouncing dot animation (`_i2c_display_screensaver_animation()` in common.py)
+
+### Screensaver
+
+Two independent screensaver systems:
+
+**HDMI Screensaver** (`display/manager.py`):
+- `_screensaver_monitor_loop()` checks every 10s
+- Activates after `_screensaver_timeout` seconds of inactivity (default 300s)
+- Styles: starfield, matrix, bounce, fade — rendered by `screensaver_loop()` in `display/modes/screensaver.py`
+- Any `register_activity()` call deactivates it and resumes the current mode
+
+**I2C Screensaver** (`common.py`):
+- `i2c_display_check_screensaver()` called from idle loop and state display
+- Separate timeout tracking via `_i2c_screensaver_last_activity`
+- Simple bouncing dot animation
+- `i2c_display_register_activity()` resets the timer
+
+Both screensavers deactivate immediately when audio activity is detected (voice, keyword trigger, etc.).
+
+---
+
+## Flow 4: Agent System
+
+```
+routes.py:action_router(text)
+  │
+  ├─ _get_agent()                                ← singleton pattern
+  │    ├─ _initialize_persistence()
+  │    │    ├─ AsyncPostgresSaver (checkpointer) ← conversation state
+  │    │    └─ AsyncPostgresStore (memory store)  ← semantic memories + pgvector embeddings
+  │    │
+  │    ├─ AgentConfig.from_settings()            ← model, temperature, max_tokens from settings.json
+  │    └─ GPTHomeAgent(config, checkpointer, store).initialize()
+  │
+  ├─ agent.invoke(text, user_id, thread_id, service_status)
+  │    │
+  │    │  Inside GPTHomeAgent.invoke():          ← agent/core.py
+  │    │
+  │    ├─ _build_system_prompt(state)
+  │    │    ├─ Searches memory store for relevant memories (top 5 by vector similarity)
+  │    │    ├─ Builds integration status section from service_status dict
+  │    │    └─ Returns system message + conversation messages
+  │    │
+  │    └─ self._agent.ainvoke(messages, config)
+  │         │
+  │         │  LangGraph ReAct loop (create_react_agent):
+  │         ├─ LLM (ChatLiteLLM) decides: respond directly or call a tool
+  │         ├─ If tool call → execute tool → observe result → LLM decides again
+  │         ├─ Tools available: weather, spotify, lights, calendar, alarm,
+  │         │   manage_memory, search_memory
+  │         └─ recursion_limit=15
+  │
+  └─ _background_memory_processing(user_input, response, user_id)
+       └─ MemoryManager.process_conversation_background()
+            └─ Extracts and stores semantic/episodic memories in pgvector
+```
+
+### Tools
+
+Each tool is a `@tool`-decorated function in `src/tools/`:
+
+| Tool | File | External Service |
+|------|------|------------------|
+| `weather` | `tools/weather.py` | Open-Meteo API (no key needed) |
+| `spotify` | `tools/spotify.py` | Spotify Web API via Spotipy (OAuth) |
+| `lights` | `tools/lights.py` | Philips Hue Bridge (local network) |
+| `calendar` | `tools/calendar.py` | CalDAV server |
+| `alarm` | `tools/alarm.py` | Local (plays `contrib/alarm.wav`) |
+
+Memory tools (`create_manage_memory_tool`, `create_search_memory_tool`) are provided by LangMem and operate on the pgvector-backed store.
+
+---
+
+## Flow 5: Web UI → Backend
+
+The React frontend (`src/frontend/`) communicates with the FastAPI backend (`src/backend.py`) via the nginx reverse proxy.
+
+### Settings Flow
+
+```
+Frontend (Settings.tsx)
+  │
+  ├─ Load:  POST /api/settings { action: "read" }  → returns settings.json contents
+  ├─ Save:  POST /api/settings { action: "write", settings: {...} }  → writes settings.json
+  └─ Hooks: useSettingsPageData() in hooks/useApi.ts (React Query)
+
+Backend (backend.py)
+  └─ @app.post("/api/settings") → reads/writes src/settings.json
+```
+
+### Event Logs (SSE)
+
+```
+Frontend (EventLogs.tsx)
+  │
+  ├─ Initial load: POST /logs → returns full log file contents
+  └─ Live stream:  GET /logs/stream?last_line_number=N → SSE connection
+       └─ Backend tails logs/events.log, sends new lines as SSE events
+```
+
+### Key API Endpoint Groups
+
+| Group | Prefix | Examples |
+|-------|--------|---------|
+| Settings | `/api/settings` | Read/write settings.json |
+| Audio | `/api/audio/*` | `/devices`, `/volume`, `/mic-gain`, `/input-device`, `/vad-threshold` |
+| Display | `/api/display/*` | `/status`, `/mode`, `/hardware-mode`, `/rotation`, `/resolution`, `/screensaver/*` |
+| Gallery | `/api/gallery/*` | `/images`, `/upload`, `/save`, `/{filename}` |
+| Spotify | `/api/spotify/*` | `/auth-status`, `/auth-url`, `/auth-poll`, `/playback` |
+| System | `/api/system/*` | `/stats`, `/processes`, `/info` |
+| Integrations | `/connect-service`, `/disconnect-service` | Service credential management |
+| Controls | `/gptRestart`, `/spotifyRestart`, `/reboot`, `/shutdown` | System control |
+
+---
+
+## Flow 6: Idle Mode & Wake Detection
+
+When no speech is detected for several consecutive cycles, the system enters idle mode to save resources.
+
+```
+app.py:main()
+  │
+  ├─ _consecutive_silence_count increments on each empty listen() cycle
+  │
+  ├─ When count >= _SILENCE_THRESHOLD_FOR_IDLE (4):
+  │    └─ idle_loop(display)                     ← app.py
+  │         │
+  │         ├─ Stops continuous listening (saves CPU)
+  │         ├─ Every _IDLE_CHECK_INTERVAL (2s):
+  │         │    └─ check_audio_level_above_threshold()
+  │         │         ├─ stop_mic_capture()       ← release PyAudio
+  │         │         ├─ sr.Microphone → read 0.5s of audio
+  │         │         ├─ WebRTC VAD: detect_voice() on the sample
+  │         │         ├─ start_mic_capture()       ← re-acquire PyAudio
+  │         │         └─ Returns True if voice detected
+  │         │
+  │         ├─ If voice detected:
+  │         │    ├─ register_all_display_activity() → wakes screensavers
+  │         │    └─ Returns True → main loop resumes full listening
+  │         │
+  │         └─ i2c_display_check_screensaver()    ← may activate I2C screensaver
+  │
+  └─ After idle_loop returns, _consecutive_silence_count resets to 0
+```
 
 ---
 
 ## Database Schema
 
-PostgreSQL with pgvector stores both checkpoints and memories:
+PostgreSQL with pgvector extension. Three systems use the database:
 
+**LangGraph Checkpoints** — conversation state persistence:
 ```sql
--- LangGraph Checkpoints (conversation state)
 CREATE TABLE checkpoints (
     thread_id TEXT,
     checkpoint_ns TEXT,
@@ -438,27 +387,43 @@ CREATE TABLE checkpoints (
     metadata JSONB,
     PRIMARY KEY (thread_id, checkpoint_ns, checkpoint_id)
 );
-
--- LangMem Memory Store (semantic search)
-CREATE TABLE store (
-    prefix TEXT,
-    key TEXT,
-    value JSONB,
-    created_at TIMESTAMPTZ,
-    updated_at TIMESTAMPTZ,
-    embedding VECTOR(1536),  -- pgvector
-    PRIMARY KEY (prefix, key)
-);
-
--- Vector similarity index
-CREATE INDEX store_embedding_idx 
-ON store USING ivfflat (embedding vector_cosine_ops);
 ```
 
----
+**LangMem Memory Store** — semantic memories with vector search:
+```sql
+CREATE TABLE store (
+    prefix TEXT,       -- ("memories", user_id) namespace
+    key TEXT,
+    value JSONB,       -- { content: "...", summary: "..." }
+    created_at TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ,
+    embedding VECTOR(1536),  -- text-embedding-3-small
+    PRIMARY KEY (prefix, key)
+);
+CREATE INDEX store_embedding_idx ON store USING ivfflat (embedding vector_cosine_ops);
+```
 
-## Next Steps
+**Application Tables** — initialized in `app.py:_init_tables()`:
+```sql
+CREATE TABLE gallery_images (
+    id SERIAL PRIMARY KEY,
+    filename VARCHAR(255) UNIQUE NOT NULL,
+    data BYTEA NOT NULL,
+    mime_type VARCHAR(100) NOT NULL,
+    size INTEGER NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
 
-- Learn about the [Agent System](Agent-System) in detail
-- Explore the [Memory System](Memory-System)
-- See all available [Tools](Tools-Reference)
+CREATE TABLE app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE integrations (
+    id SERIAL PRIMARY KEY,
+    name TEXT UNIQUE NOT NULL,
+    fields JSONB NOT NULL DEFAULT '{}'::jsonb,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
