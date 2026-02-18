@@ -30,7 +30,7 @@ A behavioral guide to tracing data flows through the GPT Home codebase. Each sec
 | `src/waveform/interfaces.py` | `WaveformData`, `WaveformState`, `WaveformSource`, `WaveformObserver` |
 | `src/display/manager.py` | `DisplayManager`: singleton, mode loops, screensaver, Spotify overlay, tool animations |
 | `src/display/factory.py` | `DisplayFactory.auto_detect_full_display()` |
-| `src/display/detection.py` | `detect_displays()`: scans DRM/fbdev for connected displays |
+| `src/display/detection.py` | `detect_displays()`: scans DRM/fbdev; `_detect_drm_displays()` returns all HDMI connectors |
 | `src/display/drivers/kmsdrm.py` | KMS/DRM framebuffer driver |
 | `src/display/drivers/fbdev.py` | Legacy fbdev driver |
 | `src/display/drivers/i2c.py` | I2C display driver |
@@ -54,7 +54,7 @@ All containers use `network_mode: host` (share the host network).
 | `frontend` (prod) | `compose/frontend/Dockerfile` | 3000 | nginx:alpine serving React build |
 | `frontend-dev` (dev) | `compose/frontend/Dockerfile.dev` | 3000 | React dev server with hot reload, network alias "frontend" |
 | `db` | `pgvector/pgvector` | 5432 | PostgreSQL + pgvector for checkpoints and memory |
-| `spotify` | `compose/spotify/Dockerfile` | host | spotifyd (Spotify Connect) + Avahi mDNS (`gpt-home.local`) |
+| `spotify` | `compose/spotify/Dockerfile` | host | spotifyd v0.4.2 (Spotify Connect via zeroconf) + D-Bus MPRIS control |
 
 The backend container runs `uvicorn` which starts FastAPI (`src/backend.py`). On startup, a background task calls `src/app.py:startup()` → `main()`, which is the voice assistant's infinite listen/speak loop.
 
@@ -191,10 +191,11 @@ app.py:startup()
        ├─ init_i2c_display()                     ← I2C display (SSD1306/SH1106)
        └─ DisplayManager.get_instance().initialize()
             │
-            ├─ detect_displays()                 ← detection.py: scans /dev/dri/card*, /dev/fb*
+            ├─ detect_displays()                 ← detection.py: _detect_drm_displays() returns ALL HDMI connectors
+            │    └─ Each DisplayInfo has a `connector` field (e.g. "HDMI-A-1", "HDMI-A-2")
             ├─ MultiDisplayManager.detect_and_create_displays()
             │    └─ get_mirrored_display()       ← returns mirrored or single display
-            ├─ DisplayFactory.auto_detect_full_display()  ← fallback: kmsdrm or fbdev
+            ├─ DisplayFactory.auto_detect_full_display()  ← prefers connector matching cmdline.txt video= param
             │
             ├─ _load_saved_mode()                ← from settings.json: smart/clock/weather/gallery/waveform/off
             ├─ _load_screensaver_settings()
@@ -336,6 +337,31 @@ Frontend (EventLogs.tsx)
 | System | `/api/system/*` | `/stats`, `/processes`, `/info` |
 | Integrations | `/connect-service`, `/disconnect-service` | Service credential management |
 | Controls | `/gptRestart`, `/spotifyRestart`, `/reboot`, `/shutdown` | System control |
+
+### Spotify Playback Control
+
+The `POST /spotify-control` endpoint uses **MPRIS D-Bus first, Web API as fallback**:
+
+```
+spotify_control(command, query, search_type)
+  │
+  ├─ sp = get_spotify_user_client()           ← PKCE OAuth token from DB
+  ├─ sp_search = get_client_credentials_token() ← for search API
+  │
+  ├─ Play with URIs:
+  │    ├─ Search → get track URIs
+  │    ├─ Try _mpris_open_uri(uris[0])        ← D-Bus direct to spotifyd (no device_id needed)
+  │    │    └─ If success + multiple URIs: sp.start_playback(device_id, uris) to queue all
+  │    └─ Fallback: _spotifyd_transfer_playback() → sp.start_playback() via Web API
+  │
+  ├─ Resume: _mpris_play() → fallback sp.start_playback()
+  ├─ Pause:  _mpris_pause() → fallback sp.pause_playback()
+  ├─ Next:   _mpris_next()  → fallback sp.next_track()
+  ├─ Prev:   _mpris_previous() → fallback sp.previous_track()
+  └─ Volume: _mpris_set_volume() → fallback sp.volume()
+```
+
+The MPRIS path talks directly to spotifyd over the host D-Bus system bus (both containers mount `/run/dbus`). This avoids the Spotify Web API device lookup (`sp.devices()`) which can fail if spotifyd isn't visible to the API.
 
 ---
 
