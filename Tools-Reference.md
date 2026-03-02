@@ -132,7 +132,7 @@ The tool interprets WMO weather codes for Open-Meteo:
 **File:** `src/tools/spotify.py`
 
 ### Description
-Controls Spotify playback through the Spotify Web API. Spotifyd runs as a Spotify Connect audio endpoint, and all control (play, pause, next, volume, etc.) is handled via the Spotify Web API.
+Controls Spotify playback. Spotifyd runs as a Spotify Connect audio endpoint. Playback control uses MPRIS D-Bus first (direct spotifyd communication), falling back to the Spotify Web API when D-Bus is unavailable.
 
 ### Architecture
 
@@ -141,20 +141,24 @@ Controls Spotify playback through the Spotify Web API. Spotifyd runs as a Spotif
 │                    Spotify Integration                      │
 ├─────────────────────────────────────────────────────────────┤
 │                                                             │
-│  ┌────────────┐    ┌────────────────┐    ┌──────────────┐   │
-│  │ spotify_   │──▶│ FastAPI        │───▶│  Spotipy     │   │
-│  │ tool       │    │ /spotify-*     │    │  (Web API)   │   │
-│  └────────────┘    └───────┬────────┘    └──────┬───────┘   │
-│                            │                    │           │
-│                            │                    ▼           │
-│                            │             ┌──────────────┐   │
-│                            │             │ Spotify API  │   │
-│                            │             │ (control +   │   │
-│                            │             │  search +    │   │
-│                            │             │  metadata)   │   │
-│                            │             └──────┬───────┘   │
-│                            │                    │           │
-│                            ▼                    ▼           │
+│  ┌────────────┐    ┌────────────────┐                       │
+│  │ spotify_   │──▶│ FastAPI        │                       │
+│  │ tool       │    │ /spotify-*     │                       │
+│  └────────────┘    └───────┬────────┘                       │
+│                            │                                │
+│                    ┌───────┴────────┐                       │
+│                    │ Try MPRIS      │                       │
+│                    │ D-Bus first    │                       │
+│                    └───────┬────────┘                       │
+│                     ┌──────┴──────┐                         │
+│                     │             │                         │
+│                     ▼             ▼                         │
+│              ┌────────────┐ ┌──────────────┐                │
+│              │ MPRIS D-Bus│ │ Spotify Web  │                │
+│              │ (primary)  │ │ API (fallback│                │
+│              └──────┬─────┘ │ + search)    │                │
+│                     │       └──────┬───────┘                │
+│                     ▼              ▼                        │
 │                    ┌────────────────────────────────────┐   │
 │                    │   Spotifyd (audio endpoint)        │   │
 │                    │   - Spotify Connect receiver       │   │
@@ -168,14 +172,28 @@ Controls Spotify playback through the Spotify Web API. Spotifyd runs as a Spotif
 ### How It Works
 
 1. **Spotifyd** runs as a Spotify Connect device named "GPT Home"
-2. The **Spotify Web API** is used for all control operations:
+2. **MPRIS D-Bus** is the primary control path for playback commands:
    - Play/pause/next/previous
    - Volume control
    - Shuffle and repeat modes
-   - Search and playback initiation
+   - Communicates directly with spotifyd without cloud round-trip
+3. **Spotify Web API** is used as fallback when D-Bus is unavailable, and for:
+   - Search and playback initiation (play by URI)
    - Now playing metadata and progress
-3. The backend discovers the device via `sp.devices()` and caches the device ID
-4. All playback commands are sent to Spotify's cloud, which routes them to spotifyd
+4. Credentials are auto-provisioned from the backend's PKCE access token
+5. **Audio output** uses the same ALSA device as the backend (shared via `alsa-config` volume)
+
+### Credential & Discovery Architecture
+
+Spotifyd supports two authentication modes: **zeroconf discovery** (advertises on the network, waits for a Spotify client to connect) and **cached credentials** (authenticates directly with Spotify servers using stored OAuth tokens).
+
+The startup script (`compose/spotify/Dockerfile`) generates `spotifyd.conf` at runtime:
+- If cached credentials exist (`oauth/credentials.json` or `zeroconf/credentials.json`): sets `disable_discovery = true` to force direct credential authentication
+- If no credentials exist (first boot): sets `disable_discovery = false` to allow the backend to provision credentials via zeroconf
+
+This is critical because when `disable_discovery = false`, spotifyd uses zeroconf as the **primary** mode with cached credentials as fallback. In this mode, the MPRIS D-Bus interface is not reliably exposed after reconnection via cached OAuth (known spotifyd issue). Setting `disable_discovery = true` forces spotifyd to authenticate immediately with cached credentials and reliably expose MPRIS on D-Bus.
+
+The backend auto-provisions credentials at `/root/.spotifyd/cache/oauth/credentials.json` using the PKCE access token (format: `{username, auth_type: 3, auth_data: base64(token)}`). Spotifyd converts these to reusable credentials (auth_type 1) on first use.
 
 ### Function Signature
 

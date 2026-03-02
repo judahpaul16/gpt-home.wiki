@@ -88,7 +88,7 @@ gpt-home/
 │   │   ├── core.py         # GPTHomeAgent class
 │   │   ├── config.py       # AgentConfig
 │   │   └── state.py        # AgentState schema
-│   ├── display/            # Display management (TFT/I2C)
+│   ├── display/            # Display management (HDMI/SPI/I2C)
 │   │   ├── __init__.py
 │   │   ├── base.py         # BaseDisplay class and DisplayMode enum
 │   │   ├── detection.py    # Auto-detect connected displays
@@ -110,8 +110,9 @@ gpt-home/
 │   │   │   └── screensaver.py # Screensaver implementations
 │   │   └── drivers/        # Display driver implementations
 │   │       ├── kmsdrm.py   # KMS/DRM driver (HDMI displays)
-│   │       ├── fbdev.py    # Framebuffer driver (SPI TFT displays)
-│   │       └── i2c.py      # I2C text display
+│   │       ├── fbdev.py    # Framebuffer driver (PiScreen displays)
+│   │       ├── st7789.py   # ST7789 SPI display driver
+│   │       └── i2c.py      # SSD1306 I2C display
 │   ├── memory/             # Memory management
 │   │   ├── __init__.py
 │   │   ├── manager.py      # MemoryManager

@@ -403,7 +403,7 @@ Get current Spotify playback state.
 
 ## Display Endpoints
 
-GPT Home supports TFT LCD and I2C displays with multiple display modes.
+GPT Home supports HDMI, PiScreen, SPI, and I2C displays with multiple display modes.
 
 ### GET /api/display/status
 
@@ -457,7 +457,7 @@ Set the display mode.
 **Waveform Behavior:**
 
 - **Architecture:** Uses `WaveformMediator` as single source of truth with Observer pattern for display updates.
-- **SMART mode:** Voice-gated - only shows waveform when WebRTC VAD detects speech.
+- **SMART mode:** Fusion layout — always shows compact clock (upper) + voice-gated waveform bars (lower). Bars animate when speech detected, show as flat 2px lines when silent.
 - **WAVEFORM mode:** Always shows audio visualization regardless of voice detection.
 - **I2C display:** Always shows waveform with flat bars when silent (hidden during Spotify playback).
 - **Tool animation exclusion:** Waveform is skipped when a tool animation is active (weather, timer, Spotify, lights, etc.).
@@ -934,7 +934,7 @@ ws.onmessage = (event) => {
 }
 ```
 
-**Note:** This IP is displayed on connected displays (TFT/I2C) and used in configuration messages to help users access the web interface.
+**Note:** This IP is displayed on connected displays and used in configuration messages to help users access the web interface.
 
 ### POST /gptRestart
 
@@ -955,6 +955,18 @@ Restart the Spotifyd container via Docker.
 // Response
 {
   "success": true
+}
+```
+
+### GET /api/system/reboot-needed
+
+Check if a system reboot is needed due to hardware configuration changes. Set automatically when phantom I2S devices are detected, hardware display mode changes, resolution changes, or rotation changes.
+
+```json
+// Response
+{
+  "reboot_needed": true,
+  "reason": "Stale audio overlay removed — reboot to apply changes"
 }
 ```
 

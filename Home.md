@@ -55,18 +55,18 @@ GPT Home is a smart home voice assistant built on the Raspberry Pi using AI mode
 gpt-home/
 ├── src/
 │   ├── app.py              # Main application entry point
-│   ├── common.py           # Shared utilities (LCD, TTS, speech recognition)
+│   ├── common.py           # Shared utilities (display, TTS, speech recognition)
 │   ├── backend.py          # FastAPI application and routes
 │   ├── routes.py           # Action router (main agent interface)
 │   ├── actions.py          # Legacy action functions (weather, Spotify, etc.)
 │   ├── audio_capture.py    # Real-time audio capture for waveform visualization
 │   ├── audio_activity.py   # Unified audio activity detection (VAD, WebRTC)
-│   ├── settings.json       # Runtime configuration
+│   ├── settings.json       # Local settings fallback (primary: PostgreSQL)
 │   ├── agent/              # LangGraph agent implementation
 │   │   ├── core.py         # GPTHomeAgent class
 │   │   ├── config.py       # AgentConfig with builder pattern
 │   │   └── state.py        # Agent state schema
-│   ├── display/            # Display management (TFT/I2C)
+│   ├── display/            # Display management (HDMI/SPI/I2C)
 │   │   ├── base.py         # BaseDisplay class and DisplayMode enum
 │   │   ├── detection.py    # Auto-detect connected displays
 │   │   ├── factory.py      # Display factory pattern

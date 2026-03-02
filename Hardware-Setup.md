@@ -74,8 +74,7 @@ Full displays support all display modes and animations:
 
 | Display Type | Interface | Resolution | Notes |
 |--------------|-----------|------------|-------|
-| TFT LCD (ILI9341) | SPI | 320x240 | Full color, recommended |
-| TFT LCD (ST7789) | SPI | 240x240 | Full color, square |
+| ILI9341 (SPI) | SPI | 320x240 | Full color, recommended |
 | HDMI Display | Framebuffer | Various | Full color, any resolution |
 
 **Available Display Modes** (full displays only):
@@ -93,12 +92,22 @@ Full displays support all display modes and animations:
 
 **Host IP Display:** All display modes show the host IP address in the top-left corner. This is the Raspberry Pi's LAN IP (e.g., `192.168.x.x`), not a Docker internal address, allowing easy access to the web interface at `http://<displayed-ip>/settings`. The IP is obtained via `hostname -I.
 
+### SPI Displays
+
+| Display Type | Interface | Resolution | Notes |
+|--------------|-----------|------------|-------|
+| ST7789 (SPI) | SPI | 240x280 | Full color, e.g. WhisPlay HAT |
+
+SPI displays are auto-detected when the SPI device (`/dev/spidev0.0`) is present and pin configuration exists in settings. No enable toggle required — they work like I2C displays (always on if connected). SPI display parameters (width, height, rotation, GPIO pins, SPI bus/CS, speed) are configurable via the web UI under Settings → Hardware → SPI Display.
+
+SPI displays show a dashboard with clock, host IP, and CPU temperature when idle. During activity they show Spotify now-playing with album art, waveform visualization, and assistant responses. Screensaver styles (starfield, matrix, bounce, fade) apply to SPI displays in the same way as full displays.
+
 ### Simple Text Displays (I2C)
 
 | Display Type | Interface | Resolution | Notes |
 |--------------|-----------|------------|-------|
-| OLED SSD1306 | I2C | 128x32 | Monochrome, text only |
-| OLED SSD1306 | I2C | 128x64 | Monochrome, text only |
+| SSD1306 (I2C) | I2C | 128x32 | Monochrome, text only |
+| SSD1306 (I2C) | I2C | 128x64 | Monochrome, text only |
 
 **⚠️ Important:** I2C displays are **text-only** displays. They do not support display modes (Smart, Clock, Weather, Gallery, etc.). Instead, they serve as a simple output device for:
 
@@ -108,17 +117,17 @@ Full displays support all display modes and animations:
 
 **Host IP Display:** The I2C display shows the host IP address in the top-left corner of the header. This is the Raspberry Pi's LAN IP (e.g., `192.168.x.x`), not a Docker internal address, allowing easy access to the web interface at `http://<displayed-ip>/settings`. The IP is obtained via `hostname -I`.
 
-This separation exists because the small monochrome I2C display screens are not suitable for complex graphics and animations. If you want the full display experience with modes and animations, use a TFT LCD or HDMI display.
+This separation exists because the small monochrome I2C display screens are not suitable for complex graphics and animations. If you want the full display experience with modes and animations, use an HDMI or PiScreen display.
 
 ---
 
-## TFT LCD Display Setup (Recommended)
+## PiScreen Display Setup (ILI9486)
 
-GPT Home supports 3.5" SPI TFT displays which provide full graphical display capabilities. These displays are affordable and provide good resolution for the display modes.
+GPT Home supports 3.5" ILI9486-based SPI displays (commonly called PiScreen) which provide full graphical display capabilities. These displays are affordable and provide good resolution for the display modes.
 
 The display driver uses the official `piscreen` overlay with the modern DRM/tinydrm driver (`dtoverlay=piscreen,drm`), which is maintained by the Raspberry Pi Foundation and supports ILI9486-based displays including Waveshare 3.5" and compatible models.
 
-### Supported 3.5" TFT Displays
+### Supported PiScreen Models
 
 | Display | Controller | Resolution | Notes |
 |---------|------------|------------|-------|
@@ -129,7 +138,7 @@ The display driver uses the official `piscreen` overlay with the modern DRM/tiny
 
 ### Automatic Setup
 
-The setup script **automatically** installs the TFT display overlay and enables SPI on every Raspberry Pi. No flags or prompts required — just run the setup script:
+The setup script **automatically** installs the PiScreen display overlay and enables SPI on every Raspberry Pi. No flags or prompts required — just run the setup script:
 
 ```bash
 curl -sSL https://raw.githubusercontent.com/judahpaul16/gpt-home/main/contrib/setup.sh | bash -s -- --no-build
@@ -139,14 +148,14 @@ The script will:
 1. Download and install `piscreen.dtbo` from the official RPi firmware repo
 2. Add `dtparam=spi=on` and `dtoverlay=piscreen,drm` (commented out) to `/boot/firmware/config.txt`
 
-The overlay and SPI are installed but not activated. To enable the TFT display, use the web UI (Settings → Hardware → Hardware Display Mode → TFT). This properly configures all required settings (`max_framebuffers=0`, `disable_fw_kms_setup=1`, disabling `vc4-kms-v3d`) and reboots.
+The overlay and SPI are installed but not activated. To enable the PiScreen, use the web UI (Settings → Hardware → Hardware Display Mode → PiScreen). This properly configures all required settings (`max_framebuffers=0`, `disable_fw_kms_setup=1`, disabling `vc4-kms-v3d`) and reboots.
 
-### Switching Between HDMI and TFT
+### Switching Between HDMI and PiScreen
 
-Use the web interface at **Settings → Hardware → Hardware Display Mode** to switch between HDMI and TFT (SPI). This modifies `/boot/firmware/config.txt` and `/boot/firmware/cmdline.txt`, then reboots:
+Use the web interface at **Settings → Hardware → Hardware Display Mode** to switch between HDMI and PiScreen. This modifies `/boot/firmware/config.txt` and `/boot/firmware/cmdline.txt`, then reboots:
 
-- **TFT mode**: Enables `dtoverlay=piscreen,drm`, `dtparam=spi=on`, `disable_fw_kms_setup=1`, sets `max_framebuffers=0`, disables `dtoverlay=vc4-kms-v3d`. Appends `fbcon=map:11` to cmdline.txt.
-- **HDMI mode**: Disables the TFT overlay, SPI, and `disable_fw_kms_setup`. Re-enables `vc4-kms-v3d`, sets `max_framebuffers=2`. Removes `fbcon=map:11` from cmdline.txt.
+- **PiScreen mode**: Enables `dtoverlay=piscreen,drm`, `dtparam=spi=on`, `disable_fw_kms_setup=1`, sets `max_framebuffers=0`, disables `dtoverlay=vc4-kms-v3d`. Appends `fbcon=map:11` to cmdline.txt.
+- **HDMI mode**: Disables the PiScreen overlay, SPI, and `disable_fw_kms_setup`. Re-enables `vc4-kms-v3d`, sets `max_framebuffers=2`. Removes `fbcon=map:11` from cmdline.txt.
 
 The piscreen overlay is incompatible with `vc4-kms-v3d` — both cannot be active simultaneously. If both are detected, the system reports a "conflict" state.
 
@@ -207,11 +216,11 @@ sudo dmesg | grep -i ili9486
 
 ### Wiring Diagram (SPI)
 
-Most 3.5" TFT displays connect directly to the GPIO header. If your display uses a breakout board:
+Most 3.5" PiScreen displays connect directly to the GPIO header. If your display uses a breakout board:
 
 ```
 ┌──────────────────┐         ┌────────────────┐
-│   ILI9486 TFT    │         │  Raspberry Pi  │
+│  ILI9486 PiScreen │         │  Raspberry Pi  │
 │   480x320 SPI    │         │                │
 ├──────────────────┤         ├────────────────┤
 │      VCC  ───────┼─────────┤  Pin 2 (5V)    │
@@ -230,7 +239,7 @@ Most 3.5" TFT displays connect directly to the GPIO header. If your display uses
 
 ### Rotation Options
 
-**TFT/HDMI rotation** is set via the web UI at **Settings → Hardware → Display Rotation → TFT / HDMI**. This modifies the `rotate=` parameter on the overlay line in config.txt and requires a reboot.
+**PiScreen/HDMI rotation** is set via the web UI at **Settings → Hardware → Display Rotation → PiScreen / HDMI**. This modifies the `rotate=` parameter on the overlay line in config.txt and requires a reboot.
 
 | Value | Orientation |
 |-------|-------------|
@@ -244,9 +253,9 @@ Manual config.txt alternative:
 dtoverlay=piscreen,drm,rotate=90
 ```
 
-**I2C OLED rotation** is set via the web UI at **Settings → Hardware → Display Rotation → I2C OLED**. This is applied live without a reboot. Values are 0° (normal), 90°, 180° (default, flipped), 270°.
+**I2C display rotation** is set via the web UI at **Settings → Hardware → Display Rotation → I2C Display**. This is applied live without a reboot. Values are 0° (normal), 90°, 180° (default, flipped), 270°.
 
-### Troubleshooting TFT Displays
+### Troubleshooting PiScreen Displays
 
 **Display shows white screen:**
 - Verify the overlay is loaded: `sudo dmesg | grep -i ili9486`
@@ -258,7 +267,7 @@ dtoverlay=piscreen,drm,rotate=90
 - Check DRM devices: `ls /sys/class/drm/` (look for non-HDMI connectors)
 - Verify overlay is in config.txt: `grep piscreen /boot/firmware/config.txt` (should be uncommented)
 - Verify SPI is enabled: `grep "dtparam=spi=on" /boot/firmware/config.txt`
-- Verify `vc4-kms-v3d` is commented out: `grep vc4-kms /boot/firmware/config.txt` (must be disabled for TFT)
+- Verify `vc4-kms-v3d` is commented out: `grep vc4-kms /boot/firmware/config.txt` (must be disabled for PiScreen)
 - Ensure the overlay file exists in the overlays directory
 - Check kernel messages: `sudo dmesg | grep -i -E "ili9486|drm|spi"`
 - Use the debug endpoint: `curl http://gpt-home.local/api/display/debug | jq`
@@ -283,13 +292,13 @@ dtoverlay=piscreen,drm,rotate=90
 
 The I2C display is an **optional** peripheral for displaying text responses. It's a simple, low-power way to see what the assistant is saying without looking at the web interface.
 
-> **Note:** The I2C display does not support display modes (Smart, Clock, Weather, Gallery). Those features require a full graphical display like TFT LCD or HDMI.
+> **Note:** The I2C display does not support display modes (Smart, Clock, Weather, Gallery). Those features require a full graphical display (HDMI or PiScreen).
 
 ### Wiring Diagram
 
 ```
 ┌──────────────────┐         ┌────────────────┐
-│   SSD1306 OLED   │         │  Raspberry Pi  │
+│   SSD1306 I2C    │         │  Raspberry Pi  │
 │   128x32 I2C     │         │                │
 ├──────────────────┤         ├────────────────┤
 │      VCC  ───────┼─────────┤  Pin 4 (5V)    │
@@ -343,7 +352,7 @@ Expected output:
 
 ### Display Manager
 
-The `DisplayManager` in `src/display/manager.py` handles **full graphical displays only** (TFT LCD, HDMI). It does not manage I2C displays.
+The `DisplayManager` in `src/display/manager.py` handles **full graphical displays only** (HDMI, PiScreen, SPI). It does not manage I2C displays.
 
 ```python
 from src.display.manager import DisplayManager
@@ -368,10 +377,8 @@ if manager.supports_modes:
 
 | Component | Manages | Features |
 |-----------|---------|----------|
-| `DisplayManager` | TFT LCD, HDMI | Display modes, animations, tool visualizations |
-| I2C Display (`common.py`) | I2C SSD1306 | Simple text output for responses |
-
-The I2C display is handled by `common.py` via `init_i2c_display()` and `update_i2c_display()`. This keeps the I2C display as a lightweight text display rather than trying to render complex graphics on a tiny screen.
+| `DisplayManager` | HDMI, PiScreen | Display modes, animations, tool visualizations |
+| `AuxiliaryDisplay` | SPI (ST7789), I2C (SSD1306) | Dashboard/clock, screensavers, Spotify with album art (SPI), text output (I2C), waveform |
 
 ---
 
@@ -516,6 +523,21 @@ cat /proc/asound/cards
 arecord -D plughw:1,0 -f cd -d 5 test.wav
 ```
 
+### I2S Audio HATs (RaspiAudio MIC+, Google AIY Voice)
+
+I2S audio HATs combine a DAC and microphone on a single board (e.g., RaspiAudio MIC+ uses MAX98357A DAC + ICS-43432 MEMS mic). These HATs use the `googlevoicehat-soundcard` overlay.
+
+**Detection**: `setup.sh` detects I2S HATs via:
+1. HAT EEPROM (`/proc/device-tree/hat/vendor`)
+2. I2S capture analysis — records 1s, counts unique 16-bit samples (`od -An -tx2 -w2 | sort -u | wc -l`). Real hardware produces >20 unique values (noise floor); a floating I2S bus produces 1-5 (pull-up).
+3. If the kernel module is already loaded, probes the existing card. Otherwise, temporarily loads the overlay for probing, then unloads.
+
+**Runtime phantom detection**: The backend also detects phantom I2S devices at startup (`_detect_phantom_i2s_cards()`). If a googlevoicehat card exists but produces ≤20 unique samples, it's filtered from all device list APIs and config.txt is auto-fixed (overlay disabled, onboard audio re-enabled). A reboot notification appears in the frontend.
+
+**No hardware mixer controls**: These cards have no I2C codec, so `amixer scontrols` returns empty. The backend automatically adds ALSA softvol plugins (`SoftMaster` for output volume, `Capture` for mic gain) to provide software volume control via the web UI.
+
+The `googlevoicehat-soundcard.dtbo` overlay is not shipped by Ubuntu — `setup.sh` downloads it from the RPi firmware repository if missing.
+
 ### Volume Control
 
 **Via Web UI:**
@@ -543,11 +565,9 @@ amixer sset Capture 80%
 
 ## Spotifyd Configuration
 
-Spotifyd runs as a Spotify Connect audio endpoint and zeroconf authentication server. The system uses two authentication flows:
-- **Zeroconf** (via spotifyd): For user authentication - select "GPT Home" in Spotify app
-- **Client Credentials** (via backend): For search API access
+Spotifyd runs as a Spotify Connect audio endpoint with MPRIS D-Bus support. Configuration is generated at runtime by the startup script in `compose/spotify/Dockerfile`.
 
-Configuration is at `/root/.config/spotifyd/spotifyd.conf`:
+The generated `/root/.config/spotifyd/spotifyd.conf`:
 
 ```ini
 [global]
@@ -555,39 +575,28 @@ backend = "alsa"
 device_name = "GPT Home"
 bitrate = 320
 cache_path = "/root/.spotifyd/cache"
-disable_discovery = false
+disable_discovery = true   # false only when no cached credentials exist
 zeroconf_port = 1234
-use_mpris = false
+use_mpris = true
+dbus_type = "system"
 initial_volume = 90
 volume_controller = "softvol"
 autoplay = true
 enable_volume_normalisation = false
-device_type = "computer"  # Does not require Spotify Premium
+device_type = "computer"
 ```
 
 ### Architecture
 
-The Spotify integration uses a hybrid approach:
+1. **Authentication**: The backend auto-provisions credentials at `/root/.spotifyd/cache/oauth/credentials.json` using the PKCE access token. No manual device selection required.
+   - On first boot (no credentials): `disable_discovery = false` allows zeroconf provisioning
+   - After credentials are cached: `disable_discovery = true` forces direct credential auth, which reliably exposes MPRIS D-Bus
 
-1. **Authentication**: Spotifyd runs a zeroconf server on port 1234
-   - User selects "GPT Home" in Spotify app
-   - Spotifyd receives auth blob and saves to `/root/.spotifyd/cache/zeroconf/credentials.json`
-   - Backend reads and persists credentials to database
+2. **Playback Control**: MPRIS D-Bus is the primary control path (play, pause, next, previous, volume). Falls back to Spotify Web API when D-Bus is unavailable.
 
-2. **Playback Control**: Backend uses librespot-python
-   - Direct playback control via stored credentials
-   - No Spotify Web API token refresh needed
-   - Works with or without Premium
+3. **Search**: Backend uses Spotify Web API with PKCE OAuth tokens.
 
-3. **Search**: Backend uses Client Credentials flow
-   - Search requires CLIENT_ID and CLIENT_SECRET
-   - Independent of user authentication
-
-This architecture provides:
-- No OAuth redirect complexity
-- Credentials persist across restarts (stored in database)
-- Works on headless devices
-- No Premium requirement
+4. **Audio Output**: Uses the same ALSA configuration as the backend via shared `alsa-config` Docker volume. The user's hardware page audio selection is respected by both containers.
 
 ---
 
@@ -707,29 +716,25 @@ def safe_shutdown():
 
 | Peripheral | Interface | Support | Notes |
 |------------|-----------|---------|-------|
-| OLED SSD1306 (128x32) | I2C | ✅ | Default display |
-| OLED SSD1306 (128x64) | I2C | ✅ | Modify init code |
+| SSD1306 I2C (128x32) | I2C | ✅ | Default display |
+| SSD1306 I2C (128x64) | I2C | ✅ | Modify init code |
 | USB Microphone | USB | ✅ | Plug and play |
 | USB Speaker | USB | ✅ | Configure ALSA |
 | 3.5mm Speaker | Audio Jack | ✅ | Use Headphones device |
+| RaspiAudio MIC+ | I2S | ✅ | Auto-detected, softvol |
+| WhisPlay HAT (WM8960) | I2S+I2C | ✅ | Auto-detected at 0x1a |
+| Google AIY Voice HAT | I2S | ✅ | Uses googlevoicehat overlay |
 | Bluetooth Speaker | Bluetooth | ⚠️ | Manual pairing required |
 | GPIO LEDs | GPIO | ❔ | Custom implementation |
 
-### Adafruit Blinka
+### I2C Display Libraries
 
-The project uses Adafruit Blinka for hardware abstraction:
+The project uses platform-agnostic libraries for I2C display support:
 
-```python
-# Supported boards via Adafruit-PlatformDetect
-from board import SCL, SDA
-import busio
-import adafruit_ssd1306
-```
+- **[luma.oled](https://luma-oled.readthedocs.io/en/latest/)** for SSD1306/SH1106/SSD1309 displays (uses `smbus2` + `/dev/i2c-N` directly)
+- **[gpiod](https://pypi.org/project/gpiod/)** (libgpiod v2) for GPIO pin control on SPI displays
 
-Blinka supports:
-- Raspberry Pi 3B, 3B+, 4B, Zero 2 W
-- Orange Pi (limited I2C support)
-- Other SBCs (check [compatibility](https://circuitpython.org/blinka))
+These work on any Linux SBC with standard I2C and GPIO kernel interfaces (Raspberry Pi, Orange Pi, etc.).
 
 ---
 
@@ -780,7 +785,7 @@ GPT Home uses **KMS/DRM** for full graphical displays:
 
 | Display Type | Driver | Notes |
 |--------------|--------|-------|
-| HDMI / TFT LCD | KMS/DRM (SDL2) | Direct rendering via `/dev/dri` |
+| HDMI / PiScreen | KMS/DRM (SDL2) | Direct rendering via `/dev/dri` |
 | I2C Display | I2C (ssd1306) | Text-only, no compositor needed |
 
 No Wayland compositor or X11 is required - the application renders directly to the display hardware.
@@ -854,9 +859,7 @@ GPT Home uses multiple detection methods for Raspberry Pi:
 
 1. **Framebuffer** (`/dev/fb0`) - Legacy and fkms drivers
 2. **DRM/KMS** (`/sys/class/drm/card*-*`) - vc4-kms-v3d driver
-3. **vcgencmd** - Pi firmware command
-4. **tvservice** - Legacy HDMI service
-5. **kmsprint** - KMS debug tool
+3. **kmsprint** - KMS debug tool
 
 If using the newer `vc4-kms-v3d` driver (default on Pi 4/5), ensure:
 
@@ -889,19 +892,7 @@ hdmi_group=1
 hdmi_mode=16  # 1080p 60Hz
 ```
 
-4. **Check if the GPU firmware sees the display:**
-```bash
-vcgencmd get_lcd_info
-# or
-tvservice -s
-```
-
-5. **Try powering on HDMI manually:**
-```bash
-sudo tvservice -p
-```
-
-6. **For Docker**, ensure the container has device access:
+4. **For Docker**, ensure the container has device access:
 ```yaml
 # docker-compose.yml
 backend:

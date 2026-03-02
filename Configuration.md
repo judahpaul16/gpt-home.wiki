@@ -107,9 +107,9 @@ LANGCHAIN_PROJECT=gpt-home
 
 ---
 
-## Settings File (settings.json)
+## Settings
 
-Located at `src/settings.json`, this file contains runtime configuration editable via the web interface:
+Runtime configuration stored in the PostgreSQL database (`app_settings` table). A local `settings.json` file exists as fallback. Editable via the web interface:
 
 ```json
 {
@@ -131,15 +131,16 @@ Located at `src/settings.json`, this file contains runtime configuration editabl
   "screensaver_enabled": true,
   "screensaver_timeout": 300,
   "screensaver_style": "starfield",
+  "screensaver_bounce_text": "GPT Home",
   "vadThresholdDb": -55.0,
-  "micGain": 18,
+  "micGain": 80,
   "pauseThreshold": 1.2,
   "phraseTimeLimit": 15,
   "nonSpeakingDuration": 0.8
 }
 ```
 
-> **Note:** The `display_mode` and `gallery_interval` settings only apply to **full graphical displays** (TFT LCD, HDMI). I2C displays are text-only and do not support display modes. See [Hardware Setup](Hardware-Setup#display-setup) for details.
+> **Note:** The `display_mode` and `gallery_interval` settings only apply to **full graphical displays** (HDMI, PiScreen, SPI). I2C displays are text-only and do not support display modes. See [Hardware Setup](Hardware-Setup#display-setup) for details.
 >
 > **I2C IP address / Docker networking:** The I2C display now attempts to dynamically detect an appropriate IP address (best-effort) — typically the outbound interface address used to reach the network. If you need the host machine's LAN IP to be shown reliably, run the `app` service with host networking (add `network_mode: host` to the `app` service in docker compose.yml). Ensure the container can access display devices (for example, `privileged: true` and device mappings such as `devices: - /dev/dri:/dev/dri - /dev/i2c-1:/dev/i2c-1`), then use Settings → Display → Refresh to re-detect and initialize the display.
 
@@ -164,14 +165,15 @@ Located at `src/settings.json`, this file contains runtime configuration editabl
 | `weather_update_interval` | int | `300` | Weather data update interval in seconds |
 | `screensaver_enabled` | bool | `true` | Enable screensaver to prevent display burn-in |
 | `screensaver_timeout` | int | `300` | Seconds of inactivity before screensaver activates |
-| `screensaver_style` | string | `"starfield"` | Screensaver animation: `starfield`, `matrix`, `bounce`, or `fade` |
+| `screensaver_style` | string | `"starfield"` | Screensaver animation: `starfield`, `matrix`, `bounce`, or `fade`. Applies to all display types. |
+| `screensaver_bounce_text` | string | `"GPT Home"` | Text shown in the bounce screensaver |
 | `vadThresholdDb` | float | `-55.0` | Voice Activity Detection threshold in dB. Higher values (e.g., -30) = less sensitive (rejects background noise). Lower values (e.g., -60) = more sensitive (catches quiet speech). Adjustable via web UI. |
 
 ### Audio Input Settings
 
 | Setting | Type | Default | Description |
 |---------|------|---------|-------------|
-| `micGain` | int | `18` | Hardware capture volume (0-100%). Controlled via ALSA mixer. |
+| `micGain` | int | `80` | Hardware capture volume (0-100%). Controlled via ALSA mixer. |
 | `vadThresholdDb` | float | `-55.0` | VAD threshold in dB. Audio below this level is ignored. |
 | `pauseThreshold` | float | `1.2` | Seconds of silence to mark end of phrase. |
 | `phraseTimeLimit` | int | `15` | Maximum seconds to listen for a single phrase. |

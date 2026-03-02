@@ -54,7 +54,7 @@ All containers use `network_mode: host` (share the host network).
 | `frontend` (prod) | `compose/frontend/Dockerfile` | 3000 | nginx:alpine serving React build |
 | `frontend-dev` (dev) | `compose/frontend/Dockerfile.dev` | 3000 | React dev server with hot reload, network alias "frontend" |
 | `db` | `pgvector/pgvector` | 5432 | PostgreSQL + pgvector for checkpoints and memory |
-| `spotify` | `compose/spotify/Dockerfile` | host | spotifyd v0.4.2 (Spotify Connect via zeroconf) + D-Bus MPRIS control |
+| `spotify` | `compose/spotify/Dockerfile` | host | spotifyd v0.4.2 (Spotify Connect, MPRIS D-Bus primary, credential auth with zeroconf fallback) |
 
 The backend container runs `uvicorn` which starts FastAPI (`src/backend.py`). On startup, a background task calls `src/app.py:startup()` → `main()`, which is the voice assistant's infinite listen/speak loop.
 
@@ -75,9 +75,7 @@ app.py:main()
   │     │
   │     ├─ Picks STT engine from settings: "litellm" or "google"
   │     │
-  │     ├─ stop_mic_capture()                        ← releases PyAudio singleton
-  │     │
-  │     ├─ sr.Microphone(device_index=...) as source
+  │     ├─ MicrophoneSource() as source              ← reads from AudioCapture's queue
   │     │    └─ _listen_with_streaming_waveform()    ← common.py
   │     │         ├─ r.listen() captures audio chunks
   │     │         ├─ Each chunk → _update_waveform_from_chunk() → WaveformMediator
@@ -92,7 +90,6 @@ app.py:main()
   │     │    └─ Google:  r.recognize_google(audio)
   │     │
   │     ├─ restore_volume()
-  │     ├─ start_mic_capture()                       ← re-acquires PyAudio singleton
   │     └─ Returns transcribed text or None
   │
   ├─ 4. Keyword check: "computer" in clean_text?
@@ -128,9 +125,9 @@ app.py:main()
 
 ### PyAudio Singleton Constraint
 
-Only one PyAudio/PortAudio instance can exist. `AudioCapture` (waveform) and `sr.Microphone` (STT) both create PyAudio instances. Before STT, `stop_mic_capture()` terminates the `AudioCapture` instance and calls `_release_pyaudio_instance()`. After STT, `start_mic_capture()` re-creates it. Violating this causes `free(): invalid next size (fast)` heap corruption.
+Only one PyAudio/PortAudio instance can exist. `AudioCapture` holds the singleton via `_get_pyaudio_instance()`. The `listen()` function uses `MicrophoneSource` — a queue-based reader that shares `AudioCapture`'s existing stream — instead of creating a competing `sr.Microphone()` instance. This eliminates the singleton conflict entirely; mic capture stays running throughout STT.
 
-See: `src/audio_capture.py:_get_pyaudio_instance()`, `_release_pyaudio_instance()`
+See: `src/common.py:MicrophoneSource`, `src/audio_capture.py:_get_pyaudio_instance()`
 
 ---
 
@@ -208,14 +205,14 @@ Each mode runs an async render loop at TARGET_FPS (120fps target with frame timi
 
 | Mode | Render loop | File |
 |------|-------------|------|
-| SMART | `clock_loop()` (idle) + tool animations on interrupt | `display/modes/clock.py` |
-| CLOCK | `clock_loop()` | `display/modes/clock.py` |
+| SMART | `clock_loop()` → `_render_smart_face()` (fusion: clock + waveform) at 60fps | `display/modes/clock.py` |
+| CLOCK | `clock_loop()` → `_render_clock_face()` (full-screen clock) at 0.25s | `display/modes/clock.py` |
 | WEATHER | `weather_loop()` | `display/modes/weather.py` |
 | GALLERY | `gallery_loop()` | `display/modes/gallery.py` |
 | WAVEFORM | `waveform_loop()` | `display/modes/waveform.py` |
 | OFF | No render task, TTY restored | — |
 
-SMART mode is special: it defaults to clock, but `show_tool_animation()` interrupts it with a tool-specific animation (weather map, Spotify now-playing, timer countdown, etc.), then returns to clock via `resume_idle()`.
+SMART mode renders a fusion layout: compact clock (font 70) in the upper portion, a subtle divider, and voice-gated waveform bars in the lower portion — always visible together at 60fps. `render_waveform_bars()` in `renderers.py` accepts optional `cy` and `max_height` params for custom positioning. `show_tool_animation()` interrupts SMART mode with tool-specific animations (weather map, Spotify now-playing, timer countdown, etc.), then returns via `resume_idle()`.
 
 ### I2C Display
 
@@ -380,10 +377,8 @@ app.py:main()
   │         ├─ Stops continuous listening (saves CPU)
   │         ├─ Every _IDLE_CHECK_INTERVAL (2s):
   │         │    └─ check_audio_level_above_threshold()
-  │         │         ├─ stop_mic_capture()       ← release PyAudio
-  │         │         ├─ sr.Microphone → read 0.5s of audio
+  │         │         ├─ get_mic_audio(0.5)        ← reads from AudioCapture buffer
   │         │         ├─ WebRTC VAD: detect_voice() on the sample
-  │         │         ├─ start_mic_capture()       ← re-acquire PyAudio
   │         │         └─ Returns True if voice detected
   │         │
   │         ├─ If voice detected:
