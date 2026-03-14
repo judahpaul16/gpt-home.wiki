@@ -100,6 +100,8 @@ Full displays support all display modes and animations:
 
 SPI displays are auto-detected when the SPI device (`/dev/spidev0.0`) is present and pin configuration exists in settings. No enable toggle required — they work like I2C displays (always on if connected). SPI display parameters (width, height, rotation, GPIO pins, SPI bus/CS, speed) are configurable via the web UI under Settings → Hardware → SPI Display.
 
+**WhisPlay HAT auto-configuration:** When a WM8960 audio codec is detected alongside an SPI device, the backend automatically writes default ST7789 settings (240x280, rotation 180°, DC=27, RST=4, BL=22, SPI bus 0, CS 0, 62.5MHz) to `settings.json` on startup. This means WhisPlay HATs work out of the box with no manual configuration.
+
 SPI displays show a dashboard with clock, host IP, and CPU temperature when idle. During activity they show Spotify now-playing with album art, waveform visualization, and assistant responses. Screensaver styles (starfield, matrix, bounce, fade) apply to SPI displays in the same way as full displays.
 
 ### Simple Text Displays (I2C)
@@ -722,7 +724,7 @@ def safe_shutdown():
 | USB Speaker | USB | ✅ | Configure ALSA |
 | 3.5mm Speaker | Audio Jack | ✅ | Use Headphones device |
 | RaspiAudio MIC+ | I2S | ✅ | Auto-detected, softvol |
-| WhisPlay HAT (WM8960) | I2S+I2C | ✅ | Auto-detected at 0x1a |
+| WhisPlay HAT (WM8960 + ST7789) | I2S+I2C+SPI | ✅ | Audio auto-detected at 0x1a, SPI display auto-configured |
 | Google AIY Voice HAT | I2S | ✅ | Uses googlevoicehat overlay |
 | Bluetooth Speaker | Bluetooth | ⚠️ | Manual pairing required |
 | GPIO LEDs | GPIO | ❔ | Custom implementation |
