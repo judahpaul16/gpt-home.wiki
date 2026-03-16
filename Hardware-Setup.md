@@ -534,7 +534,7 @@ I2S audio HATs combine a DAC and microphone on a single board (e.g., RaspiAudio 
 2. I2S capture analysis — records 1s, counts unique 16-bit samples (`od -An -tx2 -w2 | sort -u | wc -l`). Real hardware produces >20 unique values (noise floor); a floating I2S bus produces 1-5 (pull-up).
 3. If the kernel module is already loaded, probes the existing card. Otherwise, temporarily loads the overlay for probing, then unloads.
 
-**Runtime phantom detection**: The backend also detects phantom I2S devices at startup (`_detect_phantom_i2s_cards()`). If a googlevoicehat card exists but produces ≤20 unique samples, it's filtered from all device list APIs and config.txt is auto-fixed (overlay disabled, onboard audio re-enabled). A reboot notification appears in the frontend.
+**Runtime phantom detection**: The backend also detects phantom I2S devices at startup (`_detect_phantom_i2s_cards()`). It probes cards matching keywords: `googlevoicehat`, `voicehat`, `wm8960`. If a card produces ≤20 unique samples, it's filtered from all device list APIs and config.txt is auto-fixed (overlay disabled, onboard audio re-enabled). `_detect_missing_audio_overlays()` also removes stale overlays when the corresponding hardware is absent (WM8960 not on I2C, RaspiAudio EEPROM not found). A reboot notification appears in the frontend.
 
 **No hardware mixer controls**: These cards have no I2C codec, so `amixer scontrols` returns empty. The backend automatically adds ALSA softvol plugins (`SoftMaster` for output volume, `Capture` for mic gain) to provide software volume control via the web UI.
 
@@ -924,24 +924,30 @@ sudo usermod -a -G i2c $USER
 
 ### Audio Not Working
 
-1. Check ALSA devices:
+1. Check ALSA devices on the **host**:
 ```bash
 aplay -l
 arecord -l
 ```
 
-2. Verify volume:
+2. Check ALSA devices inside the **container** (shows ALSA lib errors hidden from Python):
+```bash
+docker exec gpt-home-backend-1 bash -c 'arecord -l 2>&1; echo "---"; aplay -l 2>&1'
+```
+   If you see `cannot access file /etc/alsa/conf.d/...` or `hooks failed, removing configuration`, the backend container is missing the `/etc/alsa` mount. Both `/usr/share/alsa` and `/etc/alsa` must be mounted from the host — the host's `alsa.conf` references hook files in `/etc/alsa/conf.d/` that must exist for ALSA to initialize.
+
+3. Verify volume:
 ```bash
 amixer
 alsamixer  # Interactive mixer
 ```
 
-3. Test with simple playback:
+4. Test with simple playback:
 ```bash
 speaker-test -t sine -f 440 -c 2
 ```
 
-4. **Audio coming from wrong device (e.g., headphones instead of HDMI):**
+5. **Audio coming from wrong device (e.g., headphones instead of HDMI):**
    - The container must be restarted after changing audio devices in the web UI
    - Check current ALSA config:
    ```bash
