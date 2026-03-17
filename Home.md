@@ -75,7 +75,7 @@ gpt-home/
 │   │   ├── integration.py  # Tool context parsing for display
 │   │   └── drivers/        # Display driver implementations
 │   │       ├── kmsdrm.py   # KMS/DRM driver (full displays)
-│   │       └── i2c.py # I2C text display
+│   │       └── i2c.py      # I2C text display
 │   ├── memory/             # Memory management
 │   │   ├── manager.py      # MemoryManager facade
 │   │   └── store.py        # Memory store factory
