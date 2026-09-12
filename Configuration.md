@@ -55,6 +55,8 @@ The `.env` file in the project root contains sensitive configuration:
 
 ### Integration API Keys
 
+Integration credentials are entered on the web UI's Integrations page and stored in the `integrations` table, which is what the tools read. The environment variables below are a fallback for headless setups.
+
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `OPEN_WEATHER_API_KEY` | Optional | OpenWeatherMap API key |
