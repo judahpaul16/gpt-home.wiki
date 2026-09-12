@@ -9,6 +9,7 @@ A behavioral guide to tracing data flows through the GPT Home codebase. Each sec
 | File | Role |
 |------|------|
 | `src/app.py` | Main loop: listen → keyword check → action_router → speak |
+| `src/wake_word.py` | `command_after_wake_word()`: whole-word keyword match, drops repeated-phrase transcripts |
 | `src/common.py` | God module: `listen()`, `speak()`, `speak_with_display()`, I2C display helpers, audio utilities |
 | `src/backend.py` | FastAPI server: all HTTP/SSE endpoints for the web UI |
 | `src/routes.py` | `action_router()`: singleton agent, persistence init, memory processing |
@@ -31,7 +32,8 @@ A behavioral guide to tracing data flows through the GPT Home codebase. Each sec
 | `src/display/manager.py` | `DisplayManager`: singleton, mode loops, screensaver, Spotify overlay, tool animations |
 | `src/display/factory.py` | `DisplayFactory.auto_detect_full_display()` |
 | `src/display/detection.py` | `detect_displays()`: scans DRM/fbdev; `_detect_drm_displays()` returns all HDMI connectors |
-| `src/display/drivers/kmsdrm.py` | KMS/DRM framebuffer driver |
+| `src/display/drivers/kmsdrm.py` | KMS/DRM framebuffer driver, holds the virtual console in graphics mode while rendering |
+| `src/display/console.py` | `Console`: switches the active virtual console between graphics and text mode |
 | `src/display/drivers/fbdev.py` | Legacy fbdev driver |
 | `src/display/drivers/i2c.py` | I2C display driver |
 | `src/display/modes/clock.py` | `clock_loop()` render loop |
@@ -81,7 +83,7 @@ app.py:main()
   │     │         ├─ Each chunk → _update_waveform_from_chunk() → WaveformMediator
   │     │         └─ Returns sr.AudioData
   │     │
-  │     ├─ audio_has_speech(audio, threshold_db)     ← common.py (VAD filter)
+  │     ├─ audio_has_speech(audio, threshold_db)     ← common.py (level, peak, then WebRTC voice check)
   │     │
   │     ├─ duck_volume()                             ← lowers Spotify if playing
   │     │
@@ -92,8 +94,10 @@ app.py:main()
   │     ├─ restore_volume()
   │     └─ Returns transcribed text or None
   │
-  ├─ 4. Keyword check: "computer" in clean_text?
-  │     └─ Extract actual_text after keyword
+  ├─ 4. command_after_wake_word(clean_text, keyword)  ← wake_word.py
+  │     ├─ A transcript that is one short phrase repeated is a transcriber hallucination and is dropped
+  │     ├─ The keyword must match as a whole word
+  │     └─ Returns the text after the keyword
   │
   ├─ 5. action_router(actual_text)                   ← routes.py
   │     │

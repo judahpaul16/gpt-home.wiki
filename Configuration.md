@@ -35,6 +35,7 @@ The `.env` file in the project root contains sensitive configuration:
 |----------|----------|---------|-------------|
 | `LITELLM_API_KEY` | Yes | - | API key for your LLM provider |
 | `MODEL` | No | `gpt-4o-mini` | LLM model to use |
+| `SPOTIFY_BROKER_URL` | No | `https://gpt-home.judahpaul.com` | Origin of the Spotify OAuth broker |
 | `DATABASE_URL` | No | PostgreSQL in docker compose | PostgreSQL connection string |
 
 ### Database Configuration
@@ -56,8 +57,6 @@ The `.env` file in the project root contains sensitive configuration:
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `SPOTIFY_CLIENT_ID` | For Spotify | Spotify app client ID (for search API) |
-| `SPOTIFY_CLIENT_SECRET` | For Spotify | Spotify app client secret (for search API) |
 | `OPEN_WEATHER_API_KEY` | Optional | OpenWeatherMap API key |
 | `DEFAULT_LOCATION` | Optional | Fallback location for weather |
 | `PHILIPS_HUE_BRIDGE_IP` | For Hue | Philips Hue bridge IP address |
@@ -90,8 +89,6 @@ POSTGRES_USER=gpt_home
 POSTGRES_PASSWORD=your-secure-password
 
 # Integrations
-SPOTIFY_CLIENT_ID=your-spotify-client-id
-SPOTIFY_CLIENT_SECRET=your-spotify-client-secret
 OPEN_WEATHER_API_KEY=your-openweather-key
 PHILIPS_HUE_BRIDGE_IP=192.168.1.100
 PHILIPS_HUE_USERNAME=your-hue-username
@@ -459,19 +456,14 @@ The nginx reverse proxy (`contrib/nginx.conf`) includes SSE-optimized settings:
    ```
    https://gpt-home.judahpaul.com/spotify/callback
    ```
-3. Add credentials via the web interface's Integrations page (recommended) or `.env`:
-
-```bash
-SPOTIFY_CLIENT_ID=your-client-id
-SPOTIFY_CLIENT_SECRET=your-client-secret
-```
+3. Add the client ID and client secret on the web interface's Integrations page. They are stored in the `integrations` table.
 
 4. **Authorization**:
    - Click the **"Authorize"** button in the web interface
    - Log in to Spotify and grant permissions
    - The device receives tokens automatically via the OAuth broker
 
-> **How it works**: GPT Home uses an OAuth broker at `gpt-home.judahpaul.com` to handle the OAuth callback (required because Spotify needs HTTPS redirect URIs). The broker only holds credentials temporarily during authorization, then the device refreshes tokens directly with Spotify. spotifyd handles audio playback via Spotify Connect.
+> **How it works**: GPT Home uses an OAuth broker at `gpt-home.judahpaul.com` to handle the OAuth callback (required because Spotify needs HTTPS redirect URIs). The broker only holds credentials temporarily during authorization, then the device refreshes tokens directly with Spotify. spotifyd handles audio playback via Spotify Connect. The broker is open source at [gpt-home-oauth-broker](https://github.com/judahpaul16/gpt-home-oauth-broker). To use your own, set `SPOTIFY_BROKER_URL` in `.env` to its origin and add `<origin>/spotify/callback` as a Redirect URI in your Spotify app.
 
 ### Philips Hue Setup
 
@@ -588,9 +580,8 @@ POSTGRES_PASSWORD=secure-password-here
 EMBEDDING_MODEL=openai:text-embedding-3-small
 EMBEDDING_DIMS=1536
 
-# Spotify
-SPOTIFY_CLIENT_ID=your-client-id
-SPOTIFY_CLIENT_SECRET=your-client-secret
+# Spotify OAuth broker
+SPOTIFY_BROKER_URL=https://gpt-home.judahpaul.com
 
 # Weather
 OPEN_WEATHER_API_KEY=your-key

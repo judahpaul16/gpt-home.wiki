@@ -803,6 +803,11 @@ GPT Home uses SDL2 with the KMS/DRM backend to render directly to display hardwa
 - DRM device access (`/dev/dri/card*`)
 - Proper permissions (container runs privileged or has device access)
 - KMS-compatible display driver
+- The active virtual console (`/dev/tty1`, read from `/sys/class/tty/tty0/active`) visible to the container, which `privileged: true` provides
+
+#### Console ownership
+
+The kernel console shares the same screen. While the display renders, `src/display/console.py` holds the active virtual console in graphics mode (`KDSETMODE KD_GRAPHICS`), which stops the login prompt, cursor blink, kernel messages and console blanking from drawing over the animations. The console returns to text mode when the display mode is set to OFF and on shutdown. `contrib/setup.sh` disables `getty@tty1.service` so no login prompt runs on that console, and adds `consoleblank=0` and `vt.global_cursor_default=0` to `cmdline.txt` so the console stays lit and cursorless before the backend takes over. Log in over SSH or on another console (`Ctrl+Alt+F2`).
 
 #### Docker Configuration
 
