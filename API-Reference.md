@@ -249,9 +249,7 @@ Connect a third-party service by providing credentials.
   "name": "spotify",
   "fields": {
     "CLIENT ID": "your-client-id",
-    "CLIENT SECRET": "your-client-secret",
-    "USERNAME": "spotify-username",
-    "PASSWORD": "spotify-password"
+    "CLIENT SECRET": "your-client-secret"
   }
 }
 
@@ -395,6 +393,40 @@ Get current Spotify playback state.
 {
   "is_playing": false
 }
+```
+
+### POST /api/spotify/pair-speaker
+
+Start the device pairing flow that signs the speaker into Spotify Connect.
+
+```json
+// Response
+{
+  "user_code": "ABCDEF",
+  "verification_url": "https://spotify.com/pair?code=ABCDEF",
+  "interval": 5
+}
+```
+
+### GET /api/spotify/pair-speaker/poll
+
+Poll the pairing flow. On approval the backend stores the speaker refresh token and provisions spotifyd.
+
+```json
+// Response (waiting)
+{ "status": "pending" }
+
+// Response (approved)
+{ "status": "authorized", "message": "Speaker paired successfully!" }
+```
+
+### GET /api/spotify/speaker-status
+
+Report whether the speaker is paired with a Spotify account.
+
+```json
+// Response
+{ "paired": true }
 ```
 
 > **Note:** Spotify, Philips Hue, Calendar, and Weather functionality is accessed through the LangGraph agent via voice commands, not through separate REST endpoints. The agent uses tools defined in `src/tools/` to handle these integrations.

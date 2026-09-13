@@ -465,7 +465,14 @@ The nginx reverse proxy (`contrib/nginx.conf`) includes SSE-optimized settings:
    - Log in to Spotify and grant permissions
    - The device receives tokens automatically via the OAuth broker
 
-> **How it works**: GPT Home uses an OAuth broker at `gpt-home.judahpaul.com` to handle the OAuth callback (required because Spotify needs HTTPS redirect URIs). The broker only holds credentials temporarily during authorization, then the device refreshes tokens directly with Spotify. spotifyd handles audio playback via Spotify Connect. The broker is open source at [gpt-home-oauth-broker](https://github.com/judahpaul16/gpt-home-oauth-broker). To use your own, set `SPOTIFY_BROKER_URL` in `.env` to its origin and add `<origin>/spotify/callback` as a Redirect URI in your Spotify app.
+5. **Speaker pairing**:
+   - Click the **"Pair Speaker"** button in the web interface
+   - Approve the request at [spotify.com/pair](https://spotify.com/pair), the button shows the code if the page asks for one
+   - The device stores its own refresh token, so pairing happens once
+
+> **How it works**: GPT Home uses an OAuth broker at `gpt-home.judahpaul.com` to handle the OAuth callback (required because Spotify needs HTTPS redirect URIs). The broker only holds credentials temporarily during authorization, then the device refreshes tokens directly with Spotify. The broker is open source at [gpt-home-oauth-broker](https://github.com/judahpaul16/gpt-home-oauth-broker). To use your own, set `SPOTIFY_BROKER_URL` in `.env` to its origin and add `<origin>/spotify/callback` as a Redirect URI in your Spotify app.
+
+> **Speaker login**: spotifyd plays audio via Spotify Connect and signs in separately from the Web API tokens. Spotify only accepts streaming logins from tokens issued through the device pairing flow (RFC 8628 against `accounts.spotify.com`), so the backend runs that flow, stores the resulting refresh token in the `app_settings` table, and seeds spotifyd's credential cache with a fresh access token whenever the `GPT Home` device is missing from the device list.
 
 ### Philips Hue Setup
 
